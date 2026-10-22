@@ -11,7 +11,7 @@
 # Linux:   ${XDG_DATA_HOME:-~/.local/share}/godot/export_templates/<version>.stable
 # Skipped if installed. Otherwise downloads the official .tpz (~1.3 GB) into .tools/, verifies SHA-512 against the official
 # SHA512-SUMS.txt value, extracts only the Windows/Linux x86_64 templates, deletes the .tpz.
-# windows    build/windows/Insiders.exe (+ Insiders.console.exe; pck embedded) + perf_dump.bat (IS-067)
+# windows    build/windows/Insiders.exe (+ Insiders.console.exe; pck embedded) + perf_dump.bat (IS-067) + oyna.bat, OKU-BENI.txt, READ-ME.txt (IS-115)
 # linux      build/linux/Insiders.x86_64 (pck embedded) + build/Insiders-linux-x86_64.tar.gz (execute permission kept)
 # smoke      opens this machine's build (Windows on Windows, Linux on Linux) headless as two processes: host +
 # a client joining 127.0.0.1, both close via --quit-after; each must give code 0, a READY line,
@@ -201,6 +201,10 @@ step_windows() {
 	[[ -s "${WINDOWS_OUT%.exe}.console.exe" ]] || { echo "Konsol sarmalayıcısı yok" >&2; return 1; }
 	# IS-067: friend-machine performance dump script next to the build (CRLF for cmd).
 	sed 's/\r*$/\r/' tools/perf_dump.bat > "$(dirname "$WINDOWS_OUT")/perf_dump.bat" || return 1
+	# IS-115: test launcher (records kayit-<name>.json) and the friend guides (BOM kept; CRLF for Notepad/cmd).
+	sed 's/\r*$/\r/' tools/oyna.bat > "$(dirname "$WINDOWS_OUT")/oyna.bat" || return 1
+	sed 's/\r*$/\r/' tools/paket/OKU-BENI.txt > "$(dirname "$WINDOWS_OUT")/OKU-BENI.txt" || return 1
+	sed 's/\r*$/\r/' tools/paket/READ-ME.txt > "$(dirname "$WINDOWS_OUT")/READ-ME.txt" || return 1
 }
 
 step_linux() {
