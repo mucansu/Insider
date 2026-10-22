@@ -11,17 +11,17 @@ Varsayımlar (koordinatör doğrular, §H): exe oturum boyunca **hiç kapanmaz**
 **Oyundan önce (5 dk, kendi başına, en geç oyundan 1 saat önce)**
 1. Zip'i aç; klasörün adındaki sürümü (örn. `faz2-xxxxxxx`) Discord'a yaz — herkeste aynı olacak.
 2. `perf_dump.bat`'a çift tıkla: oyun iki kez kendi kendine açılıp kapanır (~1 dk), dokunma. Oluşan iki `perf_…json` dosyasını Mustafa'ya gönder.
-3. `oyna.bat`'a çift tıkla, adını yaz (örn. `anna`): oyun açılır. Ana menünün **sağ altındaki sürüm** zip adıyla aynı mı bak, sonra Çık ile kapat. Klasörde `kayit-anna.json` oluştu mu kontrol et (oluştuysa her şey hazır).
+3. `oyna.bat`'a çift tıkla, adını yaz (örn. `anna`): oyun açılır. Ana menünün **sağ altındaki sürüm** zip adıyla aynı mı bak, sonra Çık ile kapat. Siyah pencerede `Kayit yazildi: kayit-anna.json` yazıyorsa her şey hazır.
 
 **Oturum günü (Discord sesli; oyunu `oyna.bat` ile aç, aynı adla)**
 - Tuşlar: WASD yürü, Shift koş, Ctrl sız, E etkileşim (dokun/basılı tut), Q ikincil, fare bakış, Esc menü (Kontroller + Ayarlar orada). Amaç: parayı al, yakalanmadan minibüse dön. Gerisini oynarken keşfedersin.
 - **Turlar arasında oyunu kapatma.** Yeni tur için host "Bir daha" ya da "Başka bakkal"a basar; sen ekranda bekle.
 - **Tuhaf gelen anda F8'e bas** (donma, atlama, "haksız yakalandım", kapanmayan menü — ne olursa). Oyun durmaz; bir dosya düşer. Sonra sesli söyle: "F8 bastım, şu oldu".
 - Oyun çökerse ya da atılırsan: `oyna.bat` ile yeniden aç, adının sonuna 2 koy (`anna2`), aynı adrese Katıl. İş sürüyorsa ekibe ortadan katılırsın.
-- Görev yöneticisinden kapatma; her zaman Esc → Çık ile kapat (yoksa kayıt yazılmaz).
+- Görev yöneticisinden kapatma; her zaman Esc → Çık ile kapat (yoksa kayıt yazılmaz). oyna.bat'ın açtığı siyah pencereyi de kapatma.
 
 **Oturum sonunda**
-- Oyunu Esc → Çık ile kapat. Klasördeki `kayit-<ad>.json` (varsa `kayit-<ad>2.json`) + `sorun-*.zip` dosyalarını Mustafa'ya gönder.
+- Oyunu Esc → Çık ile kapat. Klasördeki **tüm** `kayit-*.json` (`.onceki` dahil) + `sorun-*.zip` dosyalarını Mustafa'ya gönder.
 - Ertesi gün 4 kısa soruya yazılı cevap (host yollar).
 
 ## B. Player guide (English, for the Swedish crew)
@@ -29,17 +29,17 @@ Varsayımlar (koordinatör doğrular, §H): exe oturum boyunca **hiç kapanmaz**
 **Before the session (5 min, on your own, at least 1 hour before)**
 1. Unzip the package; post the version in the folder name (e.g. `faz2-xxxxxxx`) in Discord — everyone must have the same one.
 2. Double-click `perf_dump.bat`: the game opens and closes twice by itself (~1 min); don't touch it. Send the two `perf_…json` files to Mustafa.
-3. Double-click `oyna.bat` (play), type your name (e.g. `anna`): the game opens. Check that the **version in the bottom-right corner** of the main menu matches the zip name, then Quit. Check that `kayit-anna.json` appeared in the folder (if yes, you're ready).
+3. Double-click `oyna.bat` (play), type your name (e.g. `anna`): the game opens. Check that the **version in the bottom-right corner** of the main menu matches the zip name, then Quit. If the black window says `Kayit yazildi: kayit-anna.json`, you're ready.
 
 **Session day (Discord voice; start the game with `oyna.bat`, same name)**
 - Keys: WASD move, Shift sprint, Ctrl sneak, E interact (tap/hold), Q secondary, mouse to look, Esc menu (Controls + Settings are there). Goal: take the money, get back to the van without being caught. You'll discover the rest while playing.
 - **Don't close the game between rounds.** The host presses "Again" or "Another shop"; just wait on the screen.
 - **Press F8 the moment something feels wrong** (freeze, jump, "that catch was unfair", a menu that won't close — anything). The game keeps running; a file is saved. Then say out loud: "pressed F8, this happened".
 - If the game crashes or you get kicked: start it again with `oyna.bat`, add 2 to your name (`anna2`), Join the same address. If the job is running you join the crew mid-job.
-- Never kill the game from Task Manager; always Esc → Quit (otherwise the log isn't written).
+- Never kill the game from Task Manager; always Esc → Quit (otherwise the log isn't written). Don't close the black window oyna.bat opens either.
 
 **After the session**
-- Quit via Esc → Quit. Send `kayit-<name>.json` (and `kayit-<name>2.json` if any) + all `sorun-*.zip` files from the folder to Mustafa.
+- Quit via Esc → Quit. Send **all** `kayit-*.json` files (including `.onceki`) + all `sorun-*.zip` files to Mustafa.
 - Next day: 4 short written questions (the host sends them).
 
 ---

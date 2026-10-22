@@ -266,6 +266,132 @@ class RobustnessTest(unittest.TestCase):
         self.assertEqual(kayit_ozet.sec("x"), "?")
 
 
+def ev(kind: str, **data: object) -> dict:
+    return {"kind": kind, "data": data}
+
+
+class Test3FieldsTest(unittest.TestCase):
+    """IS-115: test-3 measurements with the field names of the parallel items (US-031b `vision_mode_changed` {"mode": int},
+    `player_joined` {"peer"}, `vision.mode`; US-015 `player_states.<peer>.{underruns, sync_hz, recv_hz, max_gap_ms}`; US-053
+    `prep_recognized` {"peer"} + `heist.prep_recognized`; US-027 top-level `build` / `protocol` / `join_error`; IS-075 `fog_shader`)."""
+
+    PLAYERS = {"1": {"name": "Ana"}, "5": {"name": "Can"}, "7": {"name": "Eda"}, "9": {"name": "Ali"}}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        r1 = {
+            "outcome": "hot", "duration_s": 90.0,
+            "players": {"1": {"name": "Ana", "escaped": True, "recognized": 0}, "5": {"name": "Can", "escaped": True, "recognized": 1},
+                        "7": {"name": "Eda", "caught": True, "recognized": 2}},
+        }
+        r2 = {
+            "outcome": "clean", "duration_s": 70.0,
+            "players": {"1": {"name": "Ana", "escaped": True, "recognized": 0}, "5": {"name": "Can", "left": True},
+                        "9": {"name": "Ali", "escaped": True, "recognized": 0}},
+        }
+        host = {
+            "is_host": True, "peer_id": 1, "players": cls.PLAYERS, "build": "faz2-abc1234", "protocol": 11, "fog_shader": "full",
+            "vision": {"mode": "peripheral", "next_mode": "peripheral"},
+            "events": [
+                run_marker(1), ev("prep_recognized", peer=5), ev("prep_recognized", peer=7), ev("heist_started", players=3),
+                ev("player_held", peer=5, window=3.0), ev("player_rescued", peer=5, by=7), ev("player_held", peer=7, window=3.0),
+                ev("player_caught", peer=7, by="owner", lag_s=0.2),
+                run_marker(2), ev("vision_mode_changed", mode=1), ev("heist_started", players=3), ev("player_joined", peer=9),
+                run_marker(3), ev("vision_mode_changed", mode=0), ev("heist_started", players=3),
+            ],
+            "heist": {"history": [r1, r2], "phase": "running", "prep_s": 12.5, "elapsed": 48.0, "prep_at_van": -1,
+                      "prep_recognized": {}},
+            "player_states": {"1": {"underruns": 0}, "5": {"underruns": 6, "sync_hz": 30, "recv_hz": 29.7, "max_gap_ms": 140}},
+        }
+        can = {"is_host": False, "peer_id": 5, "build": "faz2-abc1234", "protocol": 11, "fog_shader": "lite",
+               "player_states": {"1": {"underruns": 2, "sync_hz": 30, "recv_hz": 30.0, "max_gap_ms": 90}}}
+        ali = {"is_host": False, "peer_id": 9, "build": "faz2-zzzzzzz", "protocol": 11, "join_error": {"code": 3}}
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [write_json(tmp, f"{k}.json", d) for k, d in (("h", host), ("c", can), ("a", ali))]
+            cls.text, cls.problems = kayit_ozet.summarize(paths)
+        cls.t3 = cls.text.split("## Test-3 ölçümleri", 1)[1] if "## Test-3 ölçümleri" in cls.text else ""
+
+    def test_section_bullets(self) -> None:
+        self.assertEqual(self.problems, [])
+        self.assertTrue(self.t3)
+        self.assertIn("V1/K2 görüş kipi (koşu başına): T1 Çevresel, T2 Yönlü, T3 Çevresel (geçiş olaylarından)", self.t3)
+        self.assertIn("Ana→Can tükenme 6 (≈6,0/dk), alış 29,7 Hz / gönderim 30,0 Hz, en uzun boşluk 140 ms", self.t3)
+        self.assertIn("Can→Ana tükenme 2, alış 30,0 Hz / gönderim 30,0 Hz, en uzun boşluk 90 ms", self.t3)
+        self.assertNotIn("Ana→Ana", self.t3)  # own copy skipped
+        self.assertIn("L2/K9 hazırlık tanınması ≥ 2 olan koşu: 1/3", self.t3)
+        self.assertIn("M1/K10 tutulma olan koşu 1/3; tutulma 2, kurtarma 1", self.t3)
+        self.assertIn("J3/K17 iş ortası katılım: 1", self.t3)
+        self.assertIn("Q1/K12 sis shader: Ana full, Can lite", self.t3)
+        self.assertIn("Build: Ana faz2-abc1234 (protokol 11), Can faz2-abc1234 (protokol 11), Ali faz2-zzzzzzz (protokol 11) — UYUŞMUYOR", self.t3)
+        self.assertIn("J3 katılım hatası: Ali {'code': 3}", self.t3)
+
+    def test_per_run_rows(self) -> None:
+        self.assertIn("| V1 | Görüş kipi | Çevresel | Yönlü (geçiş) | Çevresel (geçiş) |", self.t3)
+        self.assertIn("| L1 | Hazırlık: BAŞLA, süre, minibüs | BAŞLA (3 oyuncu) | BAŞLA (3 oyuncu) | BAŞLA (3 oyuncu); hazırlık 12,5 sn |", self.t3)
+        self.assertIn("| L2 | Tanınma: hazırlık / iş | hazırlık 2 (Can, Eda); iş Eda 1 | hazırlık 0; iş 0 | hazırlık 0 |", self.t3)
+        self.assertIn("| M1 | Tutulma → sonuç | Can tutuldu → kurtarıldı (Eda); Eda tutuldu → yakalandı | - | - |", self.t3)
+        self.assertIn("| M2 | Yakalama payı (IS-057) | Eda: lag_s=0.2 | - | - |", self.t3)
+        self.assertIn("| J3 | Katılım / ayrılma | - | Ali işe katıldı; ayrıldı: Can | - |", self.t3)
+
+    def test_event_texts(self) -> None:
+        self.assertIn("hazırlıkta tanındı: Can", self.text)
+        self.assertIn("BAŞLA (3 oyuncu)", self.text)
+        self.assertIn("görüş kipi → Yönlü", self.text)
+        self.assertIn("Ali işe katıldı", self.text)
+        self.assertIn("Eda yakalandı (sahip; lag_s=0.2)", self.text)
+
+    def test_vision_fallbacks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # No change event: every run gets the write-time mode.
+            host = {"is_host": True, "vision": {"mode": "directional"}, "events": [run_marker(1), run_marker(2)],
+                    "heist": {"history": [{"outcome": "clean"}]}}
+            text = kayit_ozet.summarize([write_json(tmp, "h.json", host)])[0]
+            self.assertIn("T1 Yönlü, T2 Yönlü (geçiş olayı yok: kayıt anındaki kip)", text)
+            # Live run's derived mode disagrees with the dump: flagged.
+            host["vision"] = {"mode": "peripheral"}
+            host["events"] = [run_marker(1), run_marker(2), ev("vision_mode_changed", mode=1)]
+            text = kayit_ozet.summarize([write_json(tmp, "h.json", host)])[0]
+            self.assertIn("UYUŞMAZLIK: kayıt anındaki kip Çevresel", text)
+            self.assertEqual(kayit_ozet.mode_name("x"), "x")
+            self.assertIsNone(kayit_ozet.mode_name(5))
+
+    def test_is116_fields(self) -> None:
+        # IS-116 (when the build writes them): heist_started {at_van, prep_s} per run; hold/rescue/catch events with level-time t.
+        host = {
+            "is_host": True, "peer_id": 1, "players": self.PLAYERS,
+            "events": [
+                run_marker(1), ev("heist_started", players=3, at_van=2, prep_s=41.26),
+                ev("player_held", peer=5, t=30.0), ev("player_rescued", peer=5, by=7, t=33.5),
+                ev("player_held", peer=7, t=50.0), ev("player_caught", peer=7, by="owner", t=54.0),
+                run_marker(2), ev("heist_started", players=3),
+            ],
+            "heist": {"history": [{"outcome": "hot"}], "phase": "running", "prep_s": 9.0, "elapsed": 5.0},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            text = kayit_ozet.summarize([write_json(tmp, "h.json", host)])[0]
+        self.assertIn("| L1 | Hazırlık: BAŞLA, süre, minibüs | BAŞLA (3 oyuncu); hazırlık 41,3 sn; minibüste 2 | "
+                      "BAŞLA (3 oyuncu); hazırlık 9,0 sn |", text)
+        self.assertIn("Can tutuldu → kurtarıldı (Eda, 3,5 sn); Eda tutuldu → yakalandı (4,0 sn)", text)
+        self.assertIn("Eda yakalandı (sahip)", text)  # t is not shown as a lag field
+        self.assertNotIn("| M2 |", text)
+
+    def test_no_section_without_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            text = kayit_ozet.summarize([write_json(tmp, "h.json", {"is_host": True, "events": [run_marker(1)]})])[0]
+        self.assertNotIn("Test-3 ölçümleri", text)
+
+    def test_old_logs_summarize(self) -> None:
+        # Every committed playtest log (docs/surec/olcum/*.json) summarises without problems; pre-US-053 logs get no L2 row.
+        olcum = os.path.join(ROOT, "docs", "surec", "olcum")
+        paths = sorted(os.path.join(olcum, f) for f in os.listdir(olcum) if f.endswith(".json")) if os.path.isdir(olcum) else []
+        for p in paths:
+            with self.subTest(os.path.basename(p)):
+                text, problems = kayit_ozet.summarize([p])
+                self.assertEqual([x for x in problems if "okunamadı" in x], [])
+                self.assertIn("## Protokol §2", text)
+                self.assertNotIn("| L2 |", text)
+
+
 class CliTest(unittest.TestCase):
     def test_md_and_stdout(self) -> None:
         dump = {"is_host": True, "owner": {"log": [{"t": 1.0, "state": "agenda", "why": "dönüş kontrolü: kasa dolu"}]}}
