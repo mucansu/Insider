@@ -11,6 +11,8 @@ extends RefCounted
 ## units (the test scene draws at puppet scale 2, so its px = 2 units). "Visual overshoot" (GDD §14.1 rule 3): horizontal offset of the
 ## body center from the collision center (`torso_offset`) and shadow/footprint radius (`footprint_radius`); reaction hop (vertical, short)
 ## and scarf (secondary cloth) excluded.
+## US-023a: held pose (`set_held`: hunch, grabbed/flailing hands, lean away + struggle) and rescue stagger (`stagger`, <= 0.4 s); the
+## maths is in PuppetHoldPose, the extra lean is added to the body transform (`pose_lean`).
 
 ## Mode order matches the Vector3 components in tuning: x sneak, y walk, z sprint.
 enum Gait { SNEAK, WALK, SPRINT }
@@ -83,6 +85,12 @@ var hop: float = 0.0
 var hop_velocity: float = 0.0
 var reaction: Reaction = Reaction.NONE
 var reaction_age: float = 0.0
+## US-023a held pose (PuppetHoldPose): held by an NPC, world direction to the holder (zero = unknown), stagger age after a rescue
+## (s; -1 = none) and its side (+1 right).
+var held: bool = false
+var held_toward: Vector2 = Vector2.ZERO
+var stagger_age: float = -1.0
+var stagger_side: float = 1.0
 ## Step landing and teleport counters (diagnostics/test).
 var footfalls: int = 0
 var rebuilds: int = 0
@@ -162,6 +170,37 @@ func set_look(body_width: float, scarf: bool) -> void:
 		_reset_scarf()
 
 
+## Held pose on/off (US-023a); `toward` = world direction to the holder (zero keeps the last known). Entering widens the eyes.
+func set_held(on: bool, toward: Vector2 = Vector2.ZERO) -> void:
+	if on and not held:
+		eyes.widen(tuning.alert_eye_impulse)
+		stagger_age = -1.0
+	held = on
+	if toward.length_squared() > PuppetHoldPose.MIN_DIRECTION_SQ:
+		held_toward = toward.normalized()
+
+
+## Rescue stagger (US-023a AC2): STAGGER_SEC of side wobble away from the holder + a small hop; under reduced motion only the
+## timer runs (static: no lean, no hop).
+func stagger() -> void:
+	stagger_side = PuppetHoldPose.free_side(PuppetHoldPose.holder_dir(face_direction(), held_toward))
+	stagger_age = 0.0
+	if not reduced_motion and hop <= 0.01:
+		hop_velocity = tuning.jump_speed * PuppetHoldPose.STAGGER_HOP
+		hop = 0.01
+
+
+func is_staggering() -> bool:
+	return PuppetHoldPose.is_staggering(stagger_age)
+
+
+## Pose lean added to the spring lean (rad): held struggle or rescue stagger; 0 otherwise.
+func pose_lean() -> float:
+	if held:
+		return PuppetHoldPose.held_lean(face_direction(), held_toward, clock, reduced_motion)
+	return PuppetHoldPose.stagger_lean(stagger_age, stagger_side, reduced_motion)
+
+
 ## Hops if on the ground.
 func jump() -> void:
 	if hop <= 0.01:
@@ -220,7 +259,7 @@ func bob() -> float:
 func body_transform(include_hop: bool = true) -> Transform2D:
 	var s: float = tuning.puppet_scale
 	var lift: float = hop * s if include_hop else 0.0
-	return Transform2D(lean.x, Vector2(0.0, -lift)) \
+	return Transform2D(lean.x + pose_lean(), Vector2(0.0, -lift)) \
 		.scaled_local(Vector2(squash_x() * s, squash_y() * s)) \
 		.translated_local(Vector2(0.0, -bob()))
 
@@ -243,6 +282,8 @@ func foot_offsets() -> PackedVector2Array:
 
 ## Center of the two hands (units, in body transform).
 func hand_offsets() -> PackedVector2Array:
+	if held:
+		return PuppetHoldPose.held_hands(face_direction(), held_toward, width, clock, reduced_motion)
 	var m: float = _moving()
 	return PuppetBody.hands(face_direction(), phase, m, width, gait == Gait.SNEAK and m > IDLE_MOVING,
 		interacting, clock)
@@ -345,6 +386,8 @@ func _step(h: float, pos: Vector2) -> void:
 	if m < IDLE_MOVING and tuning.breath_period > 0.0:
 		sq_target += tuning.breath_amount * sin(clock * TAU / tuning.breath_period) * (1.0 - m / IDLE_MOVING)
 	sq_target -= maxf(0.0, accel.dot(face_direction())) * tuning.squash_accel_gain * ex  # takeoff dip
+	if held:
+		sq_target *= PuppetHoldPose.HELD_SQUASH
 	sq_target = clampf(sq_target, SQUASH_LIMITS.x, SQUASH_LIMITS.y)
 	squash.step(sq_target, tuning.spring_frequency, tuning.squash_damping, h)
 	lean.step(PuppetBody.target_lean(tuning, gait, velocity, accel, ex, reduced_motion),
@@ -363,6 +406,10 @@ func _step(h: float, pos: Vector2) -> void:
 		has_friend)
 	if reaction != Reaction.NONE:
 		reaction_age += h
+	if stagger_age >= 0.0:
+		stagger_age += h
+		if stagger_age >= PuppetHoldPose.STAGGER_SEC:
+			stagger_age = -1.0
 	if has_scarf:
 		cloth.step_scarf(_anchor_at(position), tuning.scarf_segments, _scarf_segment(), tuning.scarf_damping,
 			tuning.scarf_gravity * tuning.puppet_scale * h * h)

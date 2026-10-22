@@ -17,6 +17,11 @@ const TOAST_SECONDS := 4.0
 const TOAST_FADE_SECONDS := 0.5
 const TOAST_WIDTH := 420.0
 const MAX_TOASTS := 3
+## US-023a (Fable condition): the "X is held" notice lives at most the hold window (event `window`, else TOAST_SECONDS) and is
+## removed at once when that player's hold ends (rescued / caught / job result); the "X was pulled free" notice lasts this long (s).
+const RESCUED_TOAST_SECONDS := 2.0
+const RESCUED_EVENT := &"player_rescued"
+const CAUGHT_EVENT := &"player_caught"
 ## How long the bar stays on screen after an interaction ends.
 const INTERACTION_LINGER_SEC := 0.6
 const CASH_FLASH_SEC := 0.35
@@ -54,6 +59,9 @@ const SELF_ONLY_EVENTS: Array[StringName] = [&"prep_recognized"]
 ## Event whose text carries the rescue window ({seconds}) and the PULL key ({key}, UiInput.action_hint).
 const HELD_EVENT := &"player_held"
 const HELD_WINDOW_FIELD := "window"
+## US-023a: action key of the PULL prompt (PlayerStatus.RESCUE_KEY; same value, checked in test_hold_readability.gd); while the E row
+## shows it, TeamMarkers draws the "[E] ÇEK" chip above the held teammate.
+const RESCUE_ACTION_KEY := "INTERACT_RESCUE"
 
 var net: Object = Net
 var game: Object = Game
@@ -73,6 +81,9 @@ var _interaction_duration: float = 0.0
 var _interaction_linger: float = 0.0
 ## Notice panel -> remaining time (s).
 var _toast_ttl: Dictionary = {}
+## US-023a: held peer -> its "held" notice panel (removed when the hold ends); the last panel `show_toast` added.
+var _held_toasts: Dictionary = {}
+var _last_toast: Control = null
 var _cash: int = 0
 var _leaving: bool = false
 ## IS-110: crew status (held countdown / caught / escaped) per peer; badges in the crew list, big countdown for the local player.
@@ -149,6 +160,7 @@ func _ready() -> void:
 		$Root/Frame/Layout/Top/Right as Control, _alert_ladder, _escape_panel, _exposure_badge, _prompt, _interaction,
 		_held_countdown, _prep_panel]
 	_team_markers.avoid = blocks
+	_team_markers.team_status = team_status
 	_team_markers.bind(game, net)
 	# US-038: the escape panel shows the police timer large; the ladder's small timer only when there is no panel.
 	_escape_panel.bind(game)
@@ -346,7 +358,7 @@ func _player_name(peer_id: int, info: Dictionary) -> String:
 	return player_name
 
 
-func show_toast(text: String) -> void:
+func show_toast(text: String, seconds: float = TOAST_SECONDS) -> void:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"ToastPanel"
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -359,7 +371,8 @@ func show_toast(text: String) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(label)
 	_toasts.add_child(panel)
-	_toast_ttl[panel] = TOAST_SECONDS
+	_toast_ttl[panel] = seconds
+	_last_toast = panel
 	while _toasts.get_child_count() > MAX_TOASTS:
 		_remove_toast(_toasts.get_child(0) as Control)
 
@@ -376,14 +389,48 @@ static func wants_toast(kind: StringName, data: Dictionary) -> bool:
 func _on_session_event(kind: StringName, data: Dictionary) -> void:
 	if team_status.apply_event(kind, data):
 		refresh_status()
+	if kind == RESCUED_EVENT or kind == CAUGHT_EVENT:
+		_end_held_toast(data.get(EVENT_PEER_FIELD))
 	if not wants_toast(kind, data):
 		return
 	if kind in SELF_ONLY_EVENTS and not _is_local_peer(data):
 		return
+	var seconds: float = toast_seconds(kind, data)
 	if _is_local_peer(data) and SELF_EVENT_KEYS.has(kind):
-		show_toast(tr(str(SELF_EVENT_KEYS[kind])))
+		show_toast(tr(str(SELF_EVENT_KEYS[kind])), seconds)
 	else:
-		show_toast(event_text(kind, data))
+		show_toast(event_text(kind, data), seconds)
+	if kind == HELD_EVENT and typeof(data.get(EVENT_PEER_FIELD)) == TYPE_INT:
+		_end_held_toast(data[EVENT_PEER_FIELD])
+		_held_toasts[int(data[EVENT_PEER_FIELD])] = _last_toast
+		_end_finished_held_toasts()  # a late notice for a player already caught goes at once
+
+
+## Notice lifetime (US-023a): held = the event's hold window (6 s, repeat 3 s; TOAST_SECONDS if unknown), rescued =
+## RESCUED_TOAST_SECONDS, else TOAST_SECONDS.
+static func toast_seconds(kind: StringName, data: Dictionary) -> float:
+	if kind == RESCUED_EVENT:
+		return RESCUED_TOAST_SECONDS
+	if kind == HELD_EVENT:
+		var window: Variant = data.get(HELD_WINDOW_FIELD)
+		if (typeof(window) == TYPE_FLOAT or typeof(window) == TYPE_INT) and float(window) > 0.0:
+			return float(window)
+	return TOAST_SECONDS
+
+
+## Removes the "held" notice of `peer` (hold ended); nothing if it is already gone.
+func _end_held_toast(peer: Variant) -> void:
+	if typeof(peer) != TYPE_INT or not _held_toasts.has(int(peer)):
+		return
+	var panel: Control = _held_toasts[int(peer)] as Control
+	_held_toasts.erase(int(peer))
+	if is_instance_valid(panel) and _toast_ttl.has(panel):
+		_remove_toast(panel)
+
+
+## Whether a "held" notice of `peer` is on screen (test).
+func has_held_toast(peer: int) -> bool:
+	return _held_toasts.has(peer)
 
 
 func _is_local_peer(data: Dictionary) -> bool:
@@ -428,6 +475,7 @@ func _held_text(key: StringName, no_time_key: StringName, seconds: int) -> Strin
 
 func _on_heist_finished(result: Dictionary) -> void:
 	team_status.apply_result(result)
+	_end_finished_held_toasts()
 	refresh_status()
 
 
@@ -436,6 +484,14 @@ func _on_local_status_changed(state: int) -> void:
 	var left: float = float(_player.call(&"hold_left")) if is_instance_valid(_player) and _player.has_method(&"hold_left") else -1.0
 	if team_status.apply_status(int(net.call(&"local_peer_id")), state, left):
 		refresh_status()
+	_end_finished_held_toasts()
+
+
+## US-023a: removes the "held" notices of players no longer held (status may arrive before the rescued/caught event).
+func _end_finished_held_toasts() -> void:
+	for peer: int in _held_toasts.keys():
+		if team_status.badge(peer) != TeamStatus.Badge.HELD:
+			_end_held_toast(peer)
 
 
 func _tick_toasts(delta: float) -> void:
@@ -450,6 +506,9 @@ func _tick_toasts(delta: float) -> void:
 
 func _remove_toast(panel: Control) -> void:
 	_toast_ttl.erase(panel)
+	for peer: int in _held_toasts.keys():
+		if _held_toasts[peer] == panel:
+			_held_toasts.erase(peer)
 	_toasts.remove_child(panel)
 	panel.queue_free()
 
@@ -549,6 +608,7 @@ func _refresh_prompt() -> void:
 	_prompt_label.visible = main_now
 	_prompt_alt_label.visible = alt_now
 	_prompt.visible = main_now or alt_now
+	_team_markers.rescue_prompt = main_now and _target_key == RESCUE_ACTION_KEY
 
 
 ## Fills one prompt row with "[key] action"; false if the key is empty (row will be hidden).

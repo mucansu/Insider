@@ -253,3 +253,5 @@ HUD_HELD_NONE,Elinde: boş,Holding: nothing
 PRODUCT_NAME_BREAD,Ekmek,Bread
 PRODUCT_NAME_COLA,Kola,Cola
 PRODUCT_NAME_WATER,Damacana,Water jug
+HUD_RESCUE_PROMPT,ÇEK,PULL
+PUPPET_RESCUED,Kurtarıldı!,Pulled free!

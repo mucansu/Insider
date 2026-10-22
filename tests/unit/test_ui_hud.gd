@@ -166,15 +166,17 @@ func test_player_events_show_named_text() -> void:
 	# IS-110: Ayla is a teammate (local peer is 1); the held text carries the window and the PULL key.
 	game.roster = {1: {"name": "Ben", "slot": 2}, 2: {"name": "Ayla", "slot": 0}, 7: {"name": "", "slot": 1}}
 	game.session_event.emit(&"player_held", {"peer": 2, "window": 3.0})
+	eq(_toast_texts(), [tr("EVENT_PLAYER_HELD").format({"name": "Ayla", "seconds": 3,
+		"key": UiInput.action_hint(&"interact")})] as Array[String])
+	has(_toast_texts()[0], "Ayla")
 	game.session_event.emit(&"player_caught", {"peer": 2, "by": &"owner"})
 	game.session_event.emit(&"player_rescued", {"peer": 7, "by": 1})
 	var unnamed: String = tr("HUD_PLAYER_UNNAMED") % 7
-	eq(_toast_texts(), [tr("EVENT_PLAYER_HELD").format({"name": "Ayla", "seconds": 3, "key": UiInput.action_hint(&"interact")}),
-		tr("EVENT_PLAYER_CAUGHT").format({"name": "Ayla"}),
+	# US-023a: the held notice goes as soon as that player's hold ends (caught here).
+	eq(_toast_texts(), [tr("EVENT_PLAYER_CAUGHT").format({"name": "Ayla"}),
 		tr("EVENT_PLAYER_RESCUED").format({"name": unnamed})] as Array[String])
 	eq(warnings, [] as Array[String], "üç olayın da metni var")
-	has(_toast_texts()[0], "Ayla")
-	has(_toast_texts()[2], unnamed)
+	has(_toast_texts()[1], unnamed)
 	for text: String in _toast_texts():
 		is_false(text.contains("{"), "yer tutucu açıkta kalmaz: %s" % text)
 		is_true(text != tr("EVENT_GENERIC"), "genel metne düşmez")

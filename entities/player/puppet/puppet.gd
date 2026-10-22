@@ -145,6 +145,26 @@ func react(kind: PuppetRig.Reaction) -> void:
 	_rig.react(kind)
 
 
+## Held pose (US-023a): on while an NPC holds the player; `toward` = world direction to the holder (zero = unknown).
+func set_held(on: bool, toward: Vector2 = Vector2.ZERO) -> void:
+	if _rig != null:
+		_rig.set_held(on, toward)
+
+
+func is_held_pose() -> bool:
+	return _rig != null and _rig.held
+
+
+## Rescue stagger (US-023a AC2; <= 0.4 s, static under reduced motion).
+func stagger() -> void:
+	if _rig != null:
+		_rig.stagger()
+
+
+func is_staggering() -> bool:
+	return _rig != null and _rig.is_staggering()
+
+
 func reaction() -> PuppetRig.Reaction:
 	return _rig.reaction if _rig != null else _pending_reaction
 
