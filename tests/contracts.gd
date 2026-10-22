@@ -118,6 +118,8 @@ const LINES := {
 		"func dump_file() -> String",
 		# US-049: an automated host keeps the job prep phase.
 		"var heist_prep: bool",
+		# IS-075: lite vision-fog shader (only switches lite on).
+		"var low_gfx: bool",
 	],
 	# S6 addition (IS-015a): bot brain surface the statistics runner (IS-015b) relies on (entities/player/bot_brain.gd; checked in
 	# tests/unit/test_bot_brain.gd). Dump section "brain": strategy, seed, role, phase, phase_log, stuck_s (+ counters).

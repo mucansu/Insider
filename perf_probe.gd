@@ -177,6 +177,7 @@ func report() -> Dictionary:
 		"refresh_hz": snappedf(DisplayServer.screen_get_refresh_rate(screen), 0.01),
 		"vsync": DisplayServer.window_get_vsync_mode(),
 		"max_fps": Engine.max_fps,
+		"fog_shader": FogLayer.shader_name(),  # IS-075: "full" / "lite" (--low-gfx, FogLayer.set_lite)
 	}
 	var frames: PackedFloat32Array = PackedFloat32Array()
 	if _frames != null:
