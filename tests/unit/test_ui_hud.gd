@@ -408,6 +408,10 @@ func test_escape_and_start_toggle_pause_menu() -> void:
 	down.pressed = true
 	viewport.push_input(down)
 	eq(str(viewport.gui_get_focus_owner().name), "SettingsButton", "gamepad ile Ayarlar'a iner (US-025)")
+	viewport.push_input(down)
+	eq(str(viewport.gui_get_focus_owner().name), "ControlsButton", "gamepad ile Kontroller'e iner (US-031a)")
+	viewport.push_input(down)
+	eq(str(viewport.gui_get_focus_owner().name), "LeaveButton", "gamepad ile Ayrıl'a iner")
 	viewport.push_input(esc)
 	is_false(hud.is_pause_open(), "Esc kapatır")
 	is_true(viewport.gui_get_focus_owner() == null, "kapanınca odak bırakılır")

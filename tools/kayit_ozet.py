@@ -473,6 +473,10 @@ class Report:
         versions = [f"{k} {h[k]}" for k in VERSION_KEYS if k in h]
         if versions:
             self.w(f"- Sürüm: {', '.join(versions)}")
+        fogs = [(h.get("peer_id", 1), h)] + [(c.get("peer_id"), c) for _, c in self.clients]
+        fogs = [f"{n.of(pid)} {d['fog_shader']}" for pid, d in fogs if "fog_shader" in d]
+        if fogs:  # IS-075: full / lite (--low-gfx)
+            self.w(f"- Sis shader: {', '.join(fogs)}")
         reasons = [f"{n.of(h.get('peer_id', 1))} {h.get('log_reason', NONE)}"]
         for _, c in self.clients:
             lost = " (host kayboldu)" if c.get("host_lost") else ""

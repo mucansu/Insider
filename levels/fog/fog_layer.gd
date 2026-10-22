@@ -7,6 +7,9 @@ extends Node2D
 ## - Drawing: `Shade` = one level-sized quad + `fog_layer.gdshader` (one texel per tile: R unknown, G memory, B ambient weight, A dark scan; tone and saturation from ThemeTokens.GAMEPLAY_FOG_*). Unknown is an opaque flat tone (no content leaks).
 ##   `Outline` = sketch above the fog (wall edges + dashed door thresholds): geometry computed and drawn once; `fog_outline.gdshader` masks it per tile from the same data textures (visible only on unknown and memory tiles).
 ## - Transition in the shader: two data textures (`prev`, `next`) + `blend_t` (0 -> 1, `transition_sec`). The CPU writes only when the grid changes and uploads two small textures; per frame only the `blend_t` uniform advances (no tile loop).
+## - Lite variant (IS-075): `fog_layer_lite.gdshader` = same data/tones without a screen read (no saturation drop). Chosen by
+##   `FogLayer.set_lite(on)` (single source; main.gd calls it for `--low-gfx`, the settings later) switches every live layer and later ones, no restart.
+##   No automatic switch. (levels/ may not read the Args autoload: mimari.md §6.)
 ##   A new change mid-transition pins the running tiles' current blend to `prev` (one-off mix for tiles in transition only) and restarts `blend_t` at 0: no visual jump, unchanged tiles do not wait. Reduced motion: `blend_t` is instantly 1.
 ## - Order: `z_index = Z_INDEX` (50); below level content (floor, props, NPCs) and future light pools (`LIGHT_POOLS_Z_MAX`). Things that must draw above the fog (teammate, edge arrow; US-011b/US-011c) use a larger z_index.
 
@@ -17,6 +20,11 @@ const Z_INDEX := 50
 ## Future light pools (dark zone, KR-019) stay below the fog: z_index <= this value.
 const LIGHT_POOLS_Z_MAX := Z_INDEX - 1
 const SHADER := preload("res://levels/fog/fog_layer.gdshader")
+## IS-075: lite variant (no hint_screen_texture, no saturation drop).
+const SHADER_LITE := preload("res://levels/fog/fog_layer_lite.gdshader")
+const GROUP := &"fog_layer"
+const SHADER_NAME_FULL := "full"
+const SHADER_NAME_LITE := "lite"
 const OUTLINE_SHADER := preload("res://levels/fog/fog_outline.gdshader")
 ## Line-of-sight rule (mimari.md §4, S11; same as US-006): world (1) + vision_block (6) block; bodies in the `see_through` group (glass) let it pass.
 ## A shared core helper arrives in US-011b; until then `line_clear` is the single source (identical to perception.gd `has_line_of_sight`).
@@ -35,6 +43,9 @@ var reduce_motion: bool = false:
 var look_dir: Vector2 = Vector2.RIGHT
 ## Line of sight: func(from: Vector2, to: Vector2) -> bool, in grid (level) coordinates. Physics query if empty.
 var sight: Callable = Callable()
+
+## IS-075 single source of the lite choice (process-wide; default full). main.gd sets it from `--low-gfx` at start.
+static var _lite: bool = false
 
 var _grid := VisionGrid.new()
 var _observer: Node2D = null
@@ -65,6 +76,7 @@ var _rays_max: int = 0
 
 func _init() -> void:
 	z_index = Z_INDEX
+	add_to_group(GROUP)
 	_grid.changed.connect(_on_grid_changed)
 	_query.collision_mask = SIGHT_MASK
 	_query.collide_with_areas = false
@@ -80,7 +92,7 @@ func _ready() -> void:
 	_shade.name = "Shade"
 	_shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_material = ShaderMaterial.new()
-	_material.shader = SHADER
+	_material.shader = SHADER_LITE if lite_enabled() else SHADER
 	_shade.material = _material
 	_shade.draw.connect(_draw_shade)
 	add_child(_shade)
@@ -93,6 +105,33 @@ func _ready() -> void:
 	add_child(_outline)
 	_apply_theme()
 	_rebuild_texture()
+
+
+## IS-075: whether the lite fog shader is chosen (single source; set by main.gd from `--low-gfx`, later by the settings).
+static func lite_enabled() -> bool:
+	return _lite
+
+
+## IS-075: "full" / "lite" (dump `render.fog_shader`).
+static func shader_name() -> String:
+	return SHADER_NAME_LITE if _lite else SHADER_NAME_FULL
+
+
+## IS-075: switches the fog shader of every live layer now and of layers built later (settings "Low graphics"; no restart).
+static func set_lite(on: bool) -> void:
+	_lite = on
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for node: Node in tree.get_nodes_in_group(GROUP):
+		var fog := node as FogLayer
+		if fog != null:
+			fog._apply_shader()
+
+
+## IS-075: whether this layer currently draws with the lite shader.
+func is_lite() -> bool:
+	return _material != null and _material.shader == SHADER_LITE
 
 
 ## Core vision values from the settings (`mode`: VisionGrid.Mode).
@@ -368,6 +407,26 @@ func _apply_theme() -> void:
 	_material.set_shader_parameter(&"soft_edge_px", tuning.soft_edge_px)
 	_material.set_shader_parameter(&"view_radius", tuning.view_radius)
 	_outline_material.set_shader_parameter(&"tile_px", float(VisionGrid.TILE))
+
+
+## IS-075: puts the chosen shader on the material and re-sends its uniforms (tones, data textures, blend, view): no visual jump.
+func _apply_shader() -> void:
+	if _material == null:
+		return
+	var wanted: Shader = SHADER_LITE if lite_enabled() else SHADER
+	if _material.shader == wanted:
+		return
+	_material.shader = wanted
+	_apply_theme()
+	if _next_tex != null:
+		_material.set_shader_parameter(&"grid_size", Vector2(_grid.size()))
+		_material.set_shader_parameter(&"prev_data", _prev_tex)
+		_material.set_shader_parameter(&"next_data", _next_tex)
+	_set_blend(_blend_t)
+	if _observer != null and is_instance_valid(_observer):
+		_material.set_shader_parameter(&"view_origin", to_local(_observer.global_position))
+		_material.set_shader_parameter(&"view_radius", _view_radius())
+	_shade.queue_redraw()
 
 
 func _rebuild_texture() -> void:

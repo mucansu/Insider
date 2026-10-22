@@ -26,6 +26,7 @@ var _volume_values: Dictionary = {}  # bus -> Label
 var _window_option: OptionButton = null
 var _vsync_check: CheckButton = null
 var _fps_option: OptionButton = null
+var _low_gfx_check: CheckButton = null
 var _motion_check: CheckButton = null
 var _font_option: OptionButton = null
 var _hints_check: CheckButton = null
@@ -86,6 +87,10 @@ func fps_option() -> OptionButton:
 	return _fps_option
 
 
+func low_gfx_check() -> CheckButton:
+	return _low_gfx_check
+
+
 func motion_check() -> CheckButton:
 	return _motion_check
 
@@ -108,6 +113,7 @@ func refresh() -> void:
 	_window_option.select(_window_option.get_item_index(int(GameSettings.get_value(GameSettings.KEY_WINDOW_MODE))))
 	_vsync_check.set_pressed_no_signal(bool(GameSettings.get_value(GameSettings.KEY_VSYNC)))
 	_fps_option.select(GameSettings.FPS_CHOICES.find(int(GameSettings.get_value(GameSettings.KEY_MAX_FPS))))
+	_low_gfx_check.set_pressed_no_signal(GameSettings.low_gfx())
 	_motion_check.set_pressed_no_signal(GameSettings.reduced_motion())
 	_font_option.select(GameSettings.FONT_SCALES.find(GameSettings.font_scale()))
 	_hints_check.set_pressed_no_signal(GameSettings.hints_enabled())
@@ -174,6 +180,9 @@ func _build_rows() -> void:
 	_fps_option.item_selected.connect(func(i: int) -> void:
 		GameSettings.set_value(GameSettings.KEY_MAX_FPS, GameSettings.FPS_CHOICES[i]))
 	_row(display, "SETTINGS_MAX_FPS", _fps_option)
+	_low_gfx_check = _check(GameSettings.KEY_LOW_GFX)
+	_row(display, "SETTINGS_LOW_GFX", _low_gfx_check)
+	_note(display, "SETTINGS_LOW_GFX_NOTE")
 	var access: GridContainer = _section("SETTINGS_SECTION_ACCESS")
 	_motion_check = _check(GameSettings.KEY_REDUCE_MOTION)
 	_row(access, "SETTINGS_REDUCE_MOTION", _motion_check)

@@ -94,6 +94,48 @@ func test_main_skips_user_settings_under_automation_and_tools() -> void:
 	is_false(MainScript.user_settings_allowed(false, true), "test koşucusu")
 
 
+## IS-075 "Low graphics": applied at once through FogLayer.set_lite and kept in settings.cfg; a stored value wins over --low-gfx,
+## without one the flag state stays and is not written to the file.
+func test_low_gfx_setting_and_flag_priority() -> void:
+	_fresh()
+	const MainScript := preload("res://main.gd")
+	GameSettings.set_value(GameSettings.KEY_LOW_GFX, true)
+	is_true(FogLayer.lite_enabled(), "ayar sisi anında hafifletir")
+	GameSettings.reset_to_defaults()
+	is_false(FogLayer.lite_enabled())
+	GameSettings.load_and_apply()
+	is_true(FogLayer.lite_enabled(), "kayıtlı değer açılışta geri gelir")
+	# Stored false beats the flag (main applies the flag first, then the settings).
+	GameSettings.set_value(GameSettings.KEY_LOW_GFX, false)
+	GameSettings.reset_to_defaults()
+	MainScript.apply_low_gfx(true)
+	GameSettings.load_and_apply()
+	is_false(FogLayer.lite_enabled(), "dosyadaki değer bayrağı yener")
+	# No stored value: the flag stays, and saving another setting does not persist it.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PATH))
+	GameSettings.reset_to_defaults()
+	MainScript.apply_low_gfx(true)
+	GameSettings.load_and_apply()
+	is_true(FogLayer.lite_enabled(), "değer yoksa --low-gfx geçerli")
+	is_true(GameSettings.low_gfx(), "ekran bayrağın durumunu gösterir")
+	GameSettings.set_value(GameSettings.audio_key(&"Master"), 0.5)
+	var cfg := ConfigFile.new()
+	cfg.load(TMP_PATH)
+	is_false(cfg.has_section_key("display", "low_gfx"), "bayrak durumu dosyaya yazılmaz")
+	# The screen toggle drives it too.
+	var menu: SettingsMenu = SETTINGS_SCENE.instantiate() as SettingsMenu
+	tree().root.add_child(menu)
+	autofree(menu)
+	menu.open()
+	is_true(menu.low_gfx_check().button_pressed)
+	menu.low_gfx_check().button_pressed = false
+	is_false(FogLayer.lite_enabled(), "ekran düğmesi")
+	cfg.load(TMP_PATH)
+	eq(cfg.get_value("display", "low_gfx", null), false, "oyuncu seçimi kaydedilir")
+	_restore()
+	is_false(FogLayer.lite_enabled(), "test sonunda tam sis")
+
+
 # --- AC2: reduced motion single source ---
 
 func test_reduced_motion_single_source_drives_consumers() -> void:

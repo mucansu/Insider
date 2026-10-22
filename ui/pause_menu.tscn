@@ -4,6 +4,7 @@
 [ext_resource type="Theme" uid="uid://c4jmsv73wdge0" path="res://ui/theme/noir.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/invite_panel.tscn" id="3_invite"]
 [ext_resource type="PackedScene" path="res://ui/settings_menu.tscn" id="4_settings"]
+[ext_resource type="PackedScene" path="res://ui/controls_panel.tscn" id="5_controls"]
 
 [node name="PauseMenu" type="Control"]
 layout_mode = 3
@@ -66,15 +67,30 @@ layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "PAUSE_RESUME"
 
-[node name="SettingsButton" type="Button" parent="Center/Card/Box"]
+[node name="SubRow" type="HBoxContainer" parent="Center/Card/Box"]
+layout_mode = 2
+
+[node name="SettingsButton" type="Button" parent="Center/Card/Box/SubRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 text = "PAUSE_SETTINGS"
+
+[node name="ControlsButton" type="Button" parent="Center/Card/Box/SubRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "PAUSE_CONTROLS"
 
 [node name="LeaveButton" type="Button" parent="Center/Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "PAUSE_LEAVE"
+
+[node name="Controls" parent="." instance=ExtResource("5_controls")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
 
 [node name="Settings" parent="." instance=ExtResource("4_settings")]
 unique_name_in_owner = true

@@ -1,0 +1,20 @@
+{
+  "_doc": "US-031a AC1 (lobi v0, KR-048): hazırlıkta 'Minibüste n/m' sayımı her peer'da yerel (çoğaltılan konumlar + kaçış bölgesi üyeliği; yeni RPC yok). store_a_nopop, host --heist-prep ile hazırlıkta açar. host ve c1 minibüse yürüyüp bekler (c1 girince sayı 2), c2 minibüse girer sonra çıkar (sayı bir azalır). Dökümde üç peer'da heist.prep_at_van = 2 (oturum 3), iş hâlâ hazırlıkta. Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/store_a_nopop.tscn",
+  "player_scene": "res://entities/player/player.tscn",
+  "clients": 2,
+  "duration": 20,
+  "args": {"host": ["--heist-prep"]},
+  "bots": {
+    "host": "res://tests/net/bots/heist_prep_van_stay.json",
+    "c1": "res://tests/net/bots/heist_prep_van_stay.json",
+    "c2": "res://tests/net/bots/heist_prep_van_leave.json"
+  },
+  "expect": [
+    {"len": ["*.player_nodes", 3]},
+    {"eq": ["*.heist.phase", "prep"]},
+    {"eq": ["*.heist.prep_at_van", 2]},
+    {"all_equal": "heist.prep_at_van"},
+    {"eq": ["*.heist.result", {}]}
+  ]
+}

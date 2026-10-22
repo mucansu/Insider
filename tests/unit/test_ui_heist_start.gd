@@ -12,7 +12,7 @@ const PLAYER := "res://entities/player/player.tscn"
 const OTHER_MAPS: Array[String] = ["res://levels/store_b.tscn", "res://levels/store_a_rush.tscn"]
 const SCREEN := Vector2(1280, 720)
 const DT := 1.0 / 60.0
-const NEW_KEYS: Array[String] = ["HUD_PREP_HOST", "HUD_PREP_CLIENT", "HUD_PREP_AT_ESCAPE", "HUD_PREP_AT_ESCAPE_HOST",
+const NEW_KEYS: Array[String] = ["HUD_PREP_HOST", "HUD_PREP_CLIENT", "HUD_PREP_AT_ESCAPE",
 	"HUD_START_MARKER"]
 
 var net: Fakes.FakeNet
@@ -131,7 +131,9 @@ func test_prep_line_rule() -> void:
 	eq(Hud.prep_line_key(false, false, true), "")
 	eq(Hud.prep_line_key(true, true, false), "HUD_PREP_HOST")
 	eq(Hud.prep_line_key(true, true, true), "HUD_PREP_HOST", "host kaçışta ama Başla menzilinde değil: minibüse çağrı")
-	eq(Hud.prep_line_key(true, true, true, true), "HUD_PREP_AT_ESCAPE_HOST", "host Başla isteminde: 'Herkes burada mı? [E] BAŞLA'")
+	eq(Hud.prep_line_key(true, true, true, true), "HUD_PREP_START_ASK", "host Başla isteminde: 'Herkes burada mı? n/m · [E] BAŞLA' (US-031a)")
+	eq(Hud.prep_line_key(true, true, true, true, true), "HUD_PREP_START_READY", "herkes minibüste: '[E] BAŞLA'")
+	eq(Hud.prep_line_key(true, true, true, false, true), "HUD_PREP_HOST", "Başla menzili dışında herkes tamam olsa da çağrı")
 	eq(Hud.prep_line_key(true, false, false), "HUD_PREP_CLIENT")
 	eq(Hud.prep_line_key(true, false, true), "HUD_PREP_AT_ESCAPE", "istemci kaçışta: host BAŞLA'ya basınca")
 	eq(Hud.prep_line_key(true, false, true, true), "HUD_PREP_AT_ESCAPE")
@@ -139,11 +141,14 @@ func test_prep_line_rule() -> void:
 
 
 func test_prep_line_host_vs_client() -> void:
-	await _open(true, func() -> void: game.prep_s = 5.0)
+	await _open(true, func() -> void:
+		game.prep_s = 5.0
+		game.roster = {1: {"name": "a", "slot": 0}, 2: {"name": "b", "slot": 1}})
 	hud.advance(DT)
 	var label: Label = hud.prep_label()
+	var host_line: String = tr(&"HUD_PREP_HOST") % UiInput.action_hint(&"interact")
 	is_true(label.is_visible_in_tree(), "host: kalıcı satır görünür")
-	eq(label.text, tr(&"HUD_PREP_HOST") % UiInput.action_hint(&"interact"))
+	eq(label.text, tr(&"HUD_PREP_VAN_COUNT") % [0, 2, host_line], "US-031a: 'Minibüste 0/2 · ...'")
 	is_false(label.text.contains("%"), "biçim doldu")
 	is_true(label.text.contains(UiInput.action_hint(&"interact")), "tuş adı: %s" % label.text)
 	eq(label.theme_type_variation, &"StartLabel")
@@ -151,23 +156,28 @@ func test_prep_line_host_vs_client() -> void:
 	is_true(label.is_visible_in_tree(), "toast değil: süre geçince de duruyor")
 	game.escape = {"in_zone": 2, "free": 2}
 	hud.advance(DT)
-	eq(label.text, tr(&"HUD_PREP_HOST") % UiInput.action_hint(&"interact"), "host Başla menzili dışında: aynı çağrı")
+	eq(label.text, tr(&"HUD_PREP_VAN_COUNT") % [2, 2, host_line], "host Başla menzili dışında: aynı çağrı, sayı 2/2")
 	var player: Node = autofree(Fakes.FakePlayer.new()) as Node
 	game.local_player_changed.emit(player)
 	player.emit_signal(&"interaction_target_changed", Hud.START_ACTION_KEY)
 	hud.advance(DT)
-	eq(label.text, tr(&"HUD_PREP_AT_ESCAPE_HOST") % UiInput.action_hint(&"interact"), "host Başla isteminde: istemle aynı dil")
+	eq(label.text, tr(&"HUD_PREP_START_READY") % UiInput.action_hint(&"interact"), "host Başla isteminde, herkes burada: '[E] BAŞLA'")
+	game.escape = {"in_zone": 1, "free": 2}
+	hud.advance(DT)
+	eq(label.text, tr(&"HUD_PREP_START_ASK") % [1, 2, UiInput.action_hint(&"interact")], "eksik: 'Herkes burada mı? 1/2 · [E] BAŞLA'")
 	is_true((hud.get_node("%PromptLabel") as Label).text.contains(UiInput.action_hint(&"interact")), "alt istem de [E] Başla")
 	game.prep_s = -1.0
 	hud.advance(DT)
 	is_false(label.is_visible_in_tree(), "iş başladı: satır gider")
-	await _open(false, func() -> void: game.prep_s = 5.0)
+	await _open(false, func() -> void:
+		game.prep_s = 5.0
+		game.roster = {1: {"name": "a", "slot": 0}, 2: {"name": "b", "slot": 1}})
 	hud.advance(DT)
-	eq(hud.prep_label().text, tr(&"HUD_PREP_CLIENT"), "istemci metni")
+	eq(hud.prep_label().text, tr(&"HUD_PREP_VAN_COUNT") % [0, 2, tr(&"HUD_PREP_CLIENT")], "istemci metni")
 	is_true(hud.prep_label().is_visible_in_tree())
 	game.escape = {"in_zone": 1, "free": 2}
 	hud.advance(DT)
-	eq(hud.prep_label().text, tr(&"HUD_PREP_AT_ESCAPE"), "istemci: biri minibüste -> host BAŞLA'ya basınca")
+	eq(hud.prep_label().text, tr(&"HUD_PREP_VAN_COUNT") % [1, 2, tr(&"HUD_PREP_AT_ESCAPE")], "istemci: biri minibüste -> host BAŞLA'ya basınca")
 
 
 # --- AC3: texts ---
@@ -180,7 +190,7 @@ func test_texts_exist_in_both_languages() -> void:
 			is_true(tr(key) != key and not tr(key).is_empty(), "%s/%s metni var" % [locale, key])
 		is_true(tr(&"HUD_PREP_REMINDER").contains(tr(&"HUD_START_MARKER")), locale + ": hatırlatma işarete atıf yapar")
 		is_true(tr(&"HUD_PREP_GATHERING").contains(tr(&"HUD_START_MARKER")), locale + ": kilitli istem nasıl başlanacağını söyler")
-		for key: String in ["HUD_PREP_HOST", "HUD_PREP_CLIENT", "HUD_PREP_AT_ESCAPE", "HUD_PREP_AT_ESCAPE_HOST"]:
+		for key: String in ["HUD_PREP_HOST", "HUD_PREP_CLIENT", "HUD_PREP_AT_ESCAPE"]:
 			is_true(tr(key).contains(tr(&"HUD_START_MARKER")), "%s/%s BAŞLA'yı anar" % [locale, key])
 	TranslationServer.set_locale(previous)
 

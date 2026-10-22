@@ -50,6 +50,10 @@ const EXCEPTIONS: Array[Dictionary] = [
 		"why": "US-025: hareket azaltma tek kaynak; görsel düğümler yalnız GameSettings.reduced_motion*() statik sorgusunu çağırır (§6 US-025 istisnası)"},
 	{"from": "levels/", "to": ["ui/game_settings.gd"], "token": "GameSettings.reduced_motion",
 		"why": "US-025: sis katmanı hareket azaltmayı tek kaynaktan okur (GameSettings.reduced_motion(); §6 US-025 istisnası)"},
+	{"from": "ui/game_settings.gd", "to": ["levels/fog/fog_layer.gd"], "token": "FogLayer.set_lite(",
+		"why": "US-025/IS-075: 'Düşük grafik' ayarı sis gölgelendiricisini FogLayer.set_lite statik çağrısıyla uygular (§6 US-025 istisnası)"},
+	{"from": "ui/game_settings.gd", "to": ["levels/fog/fog_layer.gd"], "token": "FogLayer.lite_enabled(",
+		"why": "US-025/IS-075: kayıtlı değer yoksa --low-gfx'in kurduğu durum okunur (§6 US-025 istisnası)"},
 ]
 const GAME := "res://autoload/game.gd"
 

@@ -5,6 +5,7 @@ extends RefCounted
 ## main.gd loads + applies at startup (`load_and_apply`); the settings screen (ui/settings_menu.gd) writes through `set_value`.
 ## Reduced motion has one source: `reduced_motion()`; puppet, NPC visual/sight gate, fog, noise ring, escape marker, bag and HUD
 ## pops read it (their own `reduce_motion` flags stay as test/local overrides OR-ed with this).
+## Low graphics (IS-075) has one source here too: applied with FogLayer.set_lite; main.gd applies --low-gfx first, a stored value wins.
 ## Host game rules (vision mode, ...) are NOT here (lobby, US-031).
 
 const PATH := "user://settings.cfg"
@@ -15,6 +16,7 @@ const KEY_HINTS := "access/hints"
 const KEY_WINDOW_MODE := "display/window_mode"
 const KEY_VSYNC := "display/vsync"
 const KEY_MAX_FPS := "display/max_fps"
+const KEY_LOW_GFX := "display/low_gfx"
 const AUDIO_PREFIX := "audio/"
 
 ## Audio buses offered (default_bus_layout.tres; at most 4): Master + music/sfx/ambience. A missing bus is skipped.
@@ -33,6 +35,9 @@ static var file_path: String = PATH
 ## sizes its own window).
 static var display_enabled: bool = true
 static var _values: Dictionary = defaults()
+## IS-075 low graphics: the stored value wins only if the player chose it (file has it / set_value); otherwise the --low-gfx
+## flag (or the full default) already applied by main.gd stays and is not written to the file.
+static var _low_gfx_explicit: bool = false
 
 
 static func defaults() -> Dictionary:
@@ -43,6 +48,7 @@ static func defaults() -> Dictionary:
 		KEY_WINDOW_MODE: WINDOWED,
 		KEY_VSYNC: true,
 		KEY_MAX_FPS: 0,
+		KEY_LOW_GFX: false,
 	}
 	for bus: StringName in AUDIO_BUSES:
 		d[audio_key(bus)] = 1.0
@@ -72,6 +78,8 @@ static func set_value(key: String, value: Variant, persist: bool = true) -> void
 		push_warning("GameSettings: bilinmeyen ayar: " + key)
 		return
 	_values[key] = _sanitize(key, value)
+	if key == KEY_LOW_GFX:
+		_low_gfx_explicit = true
 	_apply_key(key)
 	if persist:
 		save()
@@ -100,11 +108,18 @@ static func bus_volume(bus: StringName) -> float:
 	return float(get_value(audio_key(bus)))
 
 
+## IS-075: lite vision-fog shader chosen (Display › Low graphics).
+static func low_gfx() -> bool:
+	return bool(get_value(KEY_LOW_GFX))
+
+
 # --- persistence ---
 
 static func save() -> Error:
 	var cfg := ConfigFile.new()
 	for key: String in _values:
+		if key == KEY_LOW_GFX and not _low_gfx_explicit:
+			continue  # the --low-gfx flag state is not the player's choice
 		var parts: PackedStringArray = key.split("/", true, 1)
 		cfg.set_value(parts[0], parts[1], _values[key])
 	var err: Error = cfg.save(file_path)
@@ -116,6 +131,7 @@ static func save() -> Error:
 ## Reads the file (missing/corrupt -> defaults; unknown keys and bad types are ignored), then applies everything.
 static func load_and_apply() -> void:
 	_values = defaults()
+	_low_gfx_explicit = false
 	var cfg := ConfigFile.new()
 	if FileAccess.file_exists(file_path) and cfg.load(file_path) == OK:
 		for key: String in _values:
@@ -124,12 +140,17 @@ static func load_and_apply() -> void:
 				var v: Variant = cfg.get_value(parts[0], parts[1])
 				if typeof(v) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT]:
 					_values[key] = _sanitize(key, v)
+					if key == KEY_LOW_GFX:
+						_low_gfx_explicit = true
+	if not _low_gfx_explicit:
+		_values[KEY_LOW_GFX] = FogLayer.lite_enabled()  # keep what --low-gfx / the default set
 	apply_all()
 
 
 ## Back to defaults in memory (no save) and applies them; tests call this to leave no state behind.
 static func reset_to_defaults() -> void:
 	_values = defaults()
+	_low_gfx_explicit = false
 	apply_all()
 
 
@@ -142,7 +163,7 @@ static func apply_all() -> void:
 
 static func _sanitize(key: String, value: Variant) -> Variant:
 	match key:
-		KEY_REDUCE_MOTION, KEY_HINTS, KEY_VSYNC:
+		KEY_REDUCE_MOTION, KEY_HINTS, KEY_VSYNC, KEY_LOW_GFX:
 			return bool(value)
 		KEY_WINDOW_MODE:
 			return FULLSCREEN if int(value) == FULLSCREEN else WINDOWED
@@ -172,6 +193,8 @@ static func _apply_key(key: String) -> void:
 			ThemeTokens.set_font_scale(float(value))
 		KEY_MAX_FPS:
 			Engine.max_fps = int(value)
+		KEY_LOW_GFX:
+			FogLayer.set_lite(bool(value))
 		KEY_WINDOW_MODE:
 			if _display_live():
 				var fullscreen: bool = int(value) == FULLSCREEN

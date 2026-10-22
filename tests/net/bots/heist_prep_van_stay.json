@@ -1,0 +1,8 @@
+{
+  "_doc": "US-031a heist_prep_van_count.json botu (host ve c1): abort_walk.json rotasıyla caddeye inip doğuya, minibüse (kaçış bölgesi) yürür ve orada bekler; E'ye basmaz (iş hazırlıkta kalır).",
+  "steps": [
+    {"t": 0.2, "move": [0, 1]},
+    {"t": 0.543, "move": [1, 0]},
+    {"t": 5.886, "move": [0, 0]}
+  ]
+}

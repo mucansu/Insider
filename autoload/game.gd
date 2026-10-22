@@ -1589,6 +1589,8 @@ func _heist_dump() -> Dictionary:
 		"phase": HeistRules.phase_name(_heist != null, _heist_phase, _heist != null and _heist.finished),
 		"started_at_s": snappedf(_heist_started_at, 0.01),
 		"prep_s": snappedf(_heist_prep_length(), 0.01),
+		# US-031a: players in the escape zone (van) during prep, computed locally on every peer (escape_status); -1 outside prep.
+		"prep_at_van": int(escape_status().get("in_zone", 0)) if heist_in_prep() else -1,
 		"max_alert": _heist.max_alert if _heist != null else 0,
 		"elapsed": snappedf(_heist.elapsed, 0.01) if _heist != null else 0.0,
 		"result": _heist_result,

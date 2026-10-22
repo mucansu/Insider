@@ -5,6 +5,8 @@ extends Control
 ## US-026: the host sees the invite address section (InvitePanel, Copy); clients do not.
 ## US-025: "Settings" opens the shared settings screen (SettingsMenu) over the card; closing it returns focus to the Settings button.
 ## The note line is a hint: hidden while hints are off (GameSettings).
+## US-031a: "Controls" opens a separate sub-panel (ControlsPanel: 6 rows, keyboard | gamepad); Back / ui_cancel returns to the card.
+## Card order: Resume -> Settings | Controls (one row) -> Leave; focus chain Resume -> Settings -> Controls -> Leave.
 
 ## "Leave" was chosen.
 signal leave_requested()
@@ -24,6 +26,9 @@ var net: Object = Net
 @onready var _center: Control = %Center
 @onready var _note: Label = %Note
 @onready var _invite: InvitePanel = %Invite
+@onready var _controls_button: Button = %ControlsButton
+@onready var _controls: ControlsPanel = %Controls
+@onready var _card: Control = $Center
 
 
 func _ready() -> void:
@@ -35,6 +40,8 @@ func _ready() -> void:
 	_leave_button.pressed.connect(func() -> void: leave_requested.emit())
 	_settings_button.pressed.connect(open_settings)
 	_settings.closed.connect(_on_settings_closed)
+	_controls_button.pressed.connect(show_controls.bind(true))
+	_controls.back_requested.connect(show_controls.bind(false))
 	_invite.focus_layout_changed.connect(_setup_focus)
 	_invite.hide()
 	_setup_focus()
@@ -48,6 +55,7 @@ func open() -> void:
 	ThemeTokens.apply(self, INVITE_MAX_FONT_SCALE if _invite.visible else MAX_FONT_SCALE)
 	_note.visible = GameSettings.hints_enabled()
 	_setup_focus()
+	show_controls(false, false)
 	show()
 	_resume_button.grab_focus()
 
@@ -60,6 +68,7 @@ func close() -> void:
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if focus != null and is_ancestor_of(focus):
 		focus.release_focus()
+	show_controls(false, false)
 	hide()
 
 
@@ -83,11 +92,33 @@ func _on_settings_closed() -> void:
 		_settings_button.grab_focus()
 
 
-## Focus ring: (invite section, host only) -> Resume -> Settings -> Leave.
+## US-031a: shows the Controls sub-panel (`on`) or the menu card; `refocus` moves focus to Back / the Controls button.
+func show_controls(on: bool, refocus: bool = true) -> void:
+	_controls.visible = on
+	_card.visible = not on
+	if refocus and visible:
+		(_controls.focus_control() if on else _controls_button).grab_focus()
+
+
+func is_controls_open() -> bool:
+	return _controls.visible
+
+
+## ui_cancel (gamepad B / Esc) on the Controls sub-panel goes back to the card instead of closing the menu (the HUD handles the rest).
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and _controls.visible and event.is_action_pressed(&"ui_cancel", false, true):
+		show_controls(false)
+		get_viewport().set_input_as_handled()
+
+
+## Focus ring: (invite section, host only) -> Resume -> Settings -> Controls -> Leave.
 func _setup_focus() -> void:
 	var order: Array[Control] = []
 	if _invite.visible:
 		order.append_array(_invite.focus_controls())
-	order.append_array([_resume_button, _settings_button, _leave_button] as Array[Control])
+	order.append_array([_resume_button, _settings_button, _controls_button, _leave_button] as Array[Control])
+	# Settings | Controls share one row (720p room with the host invite list); left/right moves between them too.
+	UiInput.link(_settings_button, SIDE_RIGHT, _controls_button)
+	UiInput.link(_controls_button, SIDE_LEFT, _settings_button)
 	UiInput.vertical(order)
 	UiInput.tab_ring(order)
