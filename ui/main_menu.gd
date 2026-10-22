@@ -10,6 +10,9 @@ extends Control
 ## US-027: every error = reason (<= 2 lines) + up to 3 "what you can do" items (ERROR_TIPS); a failed join shows the handshake reason
 ## from `Game.last_join_error()` (version mismatch names both builds); the build identity (`Game.build_id()`) sits bottom right.
 ## US-025: "Settings" (left of Quit, bottom row) opens the shared settings screen (SettingsMenu overlay); closing returns focus to the button.
+## IS-043: if the previous session did not close cleanly (S3 addendum `Game.unclean_exit()` / `unclean_exit_changed`) one line
+## under the tagline says so with a "Pack the log" button (never a modal); packing writes the report with the previous session's
+## logs and the line then names the file. Hidden after a clean exit (and while an error takes the header's place).
 
 const SCENE_PATH := "res://ui/main_menu.tscn"
 const DEFAULT_PORT := ConnectInfo.DEFAULT_PORT
@@ -66,6 +69,8 @@ var quit_override: Callable
 var clipboard_getter: Callable
 ## US-050: the `--level=` argument (wins over the picker); tests set it before adding to the scene.
 var level_arg: String = Args.level
+## IS-043: the F8 reporter (IssueReporter.active() when not set; tests inject a fake); supplies the system.json extras.
+var reporter: Object = null
 
 var state: State = State.IDLE
 ## Time (s) spent in STARTING.
@@ -98,6 +103,14 @@ var _starting_elapsed: float = 0.0
 @onready var _error_tips: Label = %ErrorTips
 @onready var _header: Control = $Center/Column/Header
 @onready var _build_label: Label = %BuildLabel
+@onready var _unclean_row: Control = %UncleanRow
+@onready var _unclean_label: Label = %UncleanLabel
+@onready var _pack_button: Button = %PackLogButton
+
+## IS-043: "Pack the log" pressed and its package not reported yet.
+var _pack_pending: bool = false
+## IS-043: file name of the package written from the line (shown instead of the warning).
+var _pack_saved: String = ""
 
 
 ## Switches to the main menu scene; with `error_key` the menu shows that error on open.
@@ -131,6 +144,7 @@ func _ready() -> void:
 	net.connect(&"connection_failed", _on_connection_failed)
 	net.connect(&"host_disconnected", _on_host_disconnected)
 	game.connect(&"level_loaded", _on_level_loaded)
+	_setup_unclean()  # IS-043
 	_setup_vision()
 	_setup_maps()
 	for edit: LineEdit in [_name_edit, _host_port_edit, _join_address_edit, _join_port_edit]:
@@ -513,6 +527,9 @@ func _setup_focus() -> void:
 	if _advanced_grid.visible:
 		ring.append(_join_port_edit)
 	ring.append_array([_join_button, _settings_button, _quit_button] as Array[Control])
+	var pack: bool = _unclean_row.visible and _pack_button.visible  # IS-043: the line sits above the name
+	if pack:
+		ring.push_front(_pack_button)
 	UiInput.tab_ring(ring)
 	UiInput.vertical(left)
 	UiInput.vertical(right, false)
@@ -547,4 +564,68 @@ func _setup_focus() -> void:
 		UiInput.link(_map_option, SIDE_BOTTOM, _settings_button)
 	UiInput.link(_host_button, SIDE_RIGHT, _join_button)
 	UiInput.link(_join_button, SIDE_LEFT, _host_button)
+	if pack:
+		UiInput.link(_name_edit, SIDE_TOP, _pack_button)
+		UiInput.link(_pack_button, SIDE_BOTTOM, _name_edit)
+		UiInput.link(_pack_button, SIDE_TOP, _quit_button)
+		UiInput.link(_quit_button, SIDE_BOTTOM, _pack_button)
 	UiInput.vertical([_cancel_button])
+
+
+# --- IS-043: unclean previous session line ---
+
+func _setup_unclean() -> void:
+	if reporter == null:
+		reporter = IssueReporter.active()
+	_pack_button.pressed.connect(_on_pack_pressed)
+	if game.has_signal(&"unclean_exit_changed"):
+		game.connect(&"unclean_exit_changed", _refresh_unclean)
+	if game.has_signal(&"issue_reported"):
+		game.connect(&"issue_reported", _on_issue_reported)
+	_refresh_unclean()
+
+
+## Line visible while Game reports an unclean previous session, or after packing (names the file).
+func _refresh_unclean() -> void:
+	var flagged: bool = game.has_method(&"unclean_exit") and not (game.call(&"unclean_exit") as Dictionary).is_empty()
+	var was_visible: bool = _unclean_row.visible and _pack_button.visible
+	_unclean_row.visible = flagged or not _pack_saved.is_empty()
+	_pack_button.visible = flagged
+	_pack_button.disabled = _pack_pending
+	if _pack_saved.is_empty():
+		_unclean_label.text = tr(&"MENU_UNCLEAN_EXIT")
+	else:
+		_unclean_label.text = tr(&"HUD_REPORT_SAVED") % _pack_saved
+	if was_visible != (_unclean_row.visible and _pack_button.visible):
+		_setup_focus()
+
+
+func _on_pack_pressed() -> void:
+	if _pack_pending:
+		return
+	if not game.has_method(&"report_issue"):
+		return
+	# No screenshot (the menu says nothing about the crash); the reporter adds the settings to system.json.
+	var extra: Dictionary = reporter.call(&"extras") if reporter != null else {}
+	if bool(game.call(&"report_issue", &"unclean", null, extra)):
+		_pack_pending = true
+		_pack_button.disabled = true
+
+
+func _on_issue_reported(path: String) -> void:
+	if not _pack_pending:
+		return
+	_pack_pending = false
+	if path.is_empty():
+		_unclean_label.text = tr(&"HUD_REPORT_FAILED")
+		_pack_button.disabled = false
+		return
+	_pack_saved = path.get_file()
+	_refresh_unclean()
+	if _pack_button.has_focus() or not _pack_button.visible:
+		_focus_first()
+
+
+## For tests: whether the unclean line shows, and its text.
+func unclean_line() -> String:
+	return _unclean_label.text if _unclean_row.visible else ""

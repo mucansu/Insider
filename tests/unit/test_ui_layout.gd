@@ -119,6 +119,100 @@ func test_pause_invite_fits() -> void:
 	)
 
 
+## IS-043: with the "Report a problem (F8)" first row the pause card still fits — host with the longest invite list and the
+## client card, at player font scale 100% and 125% (the host card caps itself at 100%).
+func test_pause_report_row_fits_at_font_scales() -> void:
+	var previous: float = ThemeTokens.font_scale()
+	for scale: float in [1.0, 1.25]:
+		ThemeTokens.set_font_scale(scale)
+		await _each_variant(func(size: Vector2i, label: String) -> void:
+			for hosting: bool in [true, false]:
+				var ctx: Dictionary = await _open_hud(size)
+				var hud: Hud = ctx["hud"]
+				var net: Fakes.FakeNet = ctx["net"]
+				net.hosting = hosting
+				var pause: PauseMenu = hud.get_node("%PauseMenu") as PauseMenu
+				pause.net = net
+				var invite: InvitePanel = pause.get_node("%Invite") as InvitePanel
+				invite.addresses_provider = func() -> PackedStringArray: return PackedStringArray(WORST_ADDRESSES)
+				ConnectInfo.hosted_port = ConnectInfo.MAX_PORT
+				hud.toggle_pause()
+				if hosting:
+					(invite.get_node("%AddressButton") as Button).button_pressed = true
+				await _settle()
+				var what: String = "%s %d%% %s" % [label, roundi(scale * 100.0), "host+davet" if hosting else "istemci"]
+				is_true((pause.get_node("%ReportButton") as Control).is_visible_in_tree(), what + ": Sorun bildir görünür")
+				_check_fits(pause, size, what + " duraklat")
+				ConnectInfo.hosted_port = 0
+				hud.get_parent().free()  # in-tree nodes would outlive the fakes (ping timer)
+		)
+	ThemeTokens.set_font_scale(previous)
+
+
+## IS-043: the main menu's "did not close cleanly" line (+ Pack the log) fits with the densest form (advanced open, invite note).
+## The F8 notice with the longest file name stays on screen, clear of the build label and of the HUD's blocks (it is a 2 s
+## overlay; over the dense 720p menu form it may cover part of a card, mouse passes through).
+func test_unclean_line_and_report_notice_fit() -> void:
+	await _each_variant(func(size: Vector2i, label: String) -> void:
+		var ctx: Dictionary = await _open_menu(size)
+		var menu: MainMenu = ctx["menu"]
+		var game: Fakes.FakeGame = ctx["game"]
+		(menu.get_node("%NameEdit") as LineEdit).text = LONG_NAME
+		game.unclean = {"pid": 1.0, "build": "0.1.0+abcdef0"}
+		game.unclean_exit_changed.emit()
+		(menu.get_node("%AdvancedButton") as Button).button_pressed = true
+		await _settle()
+		is_true((menu.get_node("%PackLogButton") as Control).is_visible_in_tree(), label + ": Logu paketle görünür")
+		_check_fits(menu, size, label + " temiz kapanmadı satırı")
+		_check_disjoint([menu.get_node("%UncleanRow"), menu.get_node("%NameEdit"),
+			menu.get_node("Center/Column/Form/Cards/HostCard"), menu.get_node("Center/Column/Form/Cards/JoinCard"),
+			menu.get_node("%QuitButton"), menu.get_node("%BuildLabel")], label + " temiz kapanmadı satırı")
+		var notice: Control = await _report_notice(menu.get_parent(), game)
+		_check_on_screen(notice, size, label + " rapor satırı (menü)")
+		_check_disjoint([notice, menu.get_node("%BuildLabel")], label + " rapor satırı (menü)")
+		menu.get_parent().free()  # in-tree nodes would outlive the fakes
+		var hud_ctx: Dictionary = await _open_hud(size)
+		var hud: Hud = hud_ctx["hud"]
+		var hud_game: Fakes.FakeGame = hud_ctx["game"]
+		(hud_game as Fakes.FakeVisionGame).player_exposure_changed.emit(0, 2)
+		hud_game.alert_level_changed.emit(3)
+		for i: int in Hud.MAX_TOASTS:
+			hud_game.session_event.emit(&"police_called", {})
+		var player: Node = autofree(Fakes.FakePlayer.new()) as Node
+		hud_game.local_player_changed.emit(player)
+		player.emit_signal(&"interaction_target_changed", "MENU_ERROR_CONNECTION_FAILED")
+		player.emit_signal(&"interaction_started", "MENU_ERROR_CONNECTION_FAILED", 3.0)
+		var hud_notice: Control = await _report_notice(hud.get_parent(), hud_game)
+		_check_on_screen(hud_notice, size, label + " rapor satırı (HUD)")
+		var top: String = "Root/Frame/Layout/Top/"
+		_check_disjoint([hud_notice, hud.get_node(top + "CashPanel"), hud.get_node(top + "Right"), hud.get_node("%Toasts"),
+			hud.get_node("%Prompt"), hud.get_node("%Interaction"), hud.get_node("%AlertLadder"), hud.get_node("%ExposureBadge")],
+			label + " rapor satırı (HUD)")
+		hud.get_parent().free()
+	)
+
+
+## IS-043: a reporter under `parent` showing the longest notice; returns the notice panel.
+func _report_notice(parent: Node, game: Object) -> Control:
+	var reporter := IssueReporter.new()
+	reporter.game = game
+	reporter.capture_enabled = false
+	parent.add_child(reporter)
+	await _settle()
+	game.emit_signal(&"issue_reported", "C:/x/sorun-20261022-153012_0.1.0+abcdef0_c3_is-59m59s-99.zip")
+	await _settle()
+	var notice: Control = reporter.notice()
+	is_true(notice.is_visible_in_tree(), "rapor satırı görünür")
+	return notice
+
+
+func _check_on_screen(c: Control, size: Vector2i, label: String) -> void:
+	var r: Rect2 = c.get_global_rect()
+	is_true(Rect2(Vector2.ZERO, Vector2(size)).grow(EPSILON).encloses(r), "%s ekranda: %s" % [label, r])
+	var min_size: Vector2 = c.get_combined_minimum_size()
+	is_true(c.size.x + EPSILON >= min_size.x and c.size.y + EPSILON >= min_size.y, "%s sıkışmadı" % label)
+
+
 ## US-031a: the pause menu's Controls sub-panel (6 rows, keyboard | gamepad) and the host's card with the Controls button fit.
 func test_pause_controls_fits() -> void:
 	await _each_variant(func(size: Vector2i, label: String) -> void:

@@ -320,3 +320,9 @@ END_VISION_PENDING,Görüş: %s (sonraki işte),Vision: %s (next job)
 EVENT_VISION_MODE_CHANGED_DIRECTIONAL,Görüş kipi değişti: Yönlü — fare / sağ çubukla bakarsın (host seçti),Vision mode changed: Directional — aim with mouse / right stick (the host's pick)
 SETTINGS_LOW_GFX,Düşük grafik,Low graphics
 SETTINGS_LOW_GFX_NOTE,Zayıf ekran kartında sisi hafifletir; kural aynı.,Lighter fog for weak graphics cards; same rules.
+PAUSE_REPORT,Sorun bildir (F8),Report a problem (F8)
+HUD_REPORT_SAVED,Rapor kaydedildi: %s,Report saved: %s
+HUD_REPORT_FAILED,Rapor kaydedilemedi,Could not save the report
+MENU_UNCLEAN_EXIT,Geçen oyun temiz kapanmadı.,The last game did not close cleanly.
+MENU_PACK_LOG,Logu paketle,Pack the log
+HUD_REPORT_SAVED_ELSEWHERE,Rapor kaydedildi (exe yanına yazılamadı): %s,Report saved (not next to the exe): %s

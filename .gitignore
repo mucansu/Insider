@@ -14,3 +14,5 @@ __pycache__/
 
 # Ajan worktree'leri (Claude Code)
 .claude/worktrees/
+# IS-043: "Sorun bildir" paketleri (geliştirici koşusunda proje kökünde düşer)
+/sorun-*.zip

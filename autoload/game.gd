@@ -155,6 +155,7 @@ func _process(delta: float) -> void:
 	_send_catchup(delta)
 	if _alert_timer > 0.0:
 		_alert_timer = maxf(_alert_timer - delta, 0.0)
+	_report_tick(delta)  # IS-043
 
 
 ## Reported to the host on connect.
@@ -1213,6 +1214,8 @@ func _notification(what: int) -> void:
 			_vision_physics(get_physics_process_delta_time())  # US-011b
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			_exit_log_final(EXIT_LOG_WINDOW_CLOSE)  # IS-102
+		NOTIFICATION_EXIT_TREE:
+			_report_shutdown()  # IS-043
 
 
 func _heist_setup() -> void:
@@ -2642,3 +2645,187 @@ const HEIST_RESULT_VISION := "vision_mode"
 func _heist_announce_join(peer_id: int) -> void:
 	if Net.is_host() and _heist_running() and _heist_announced and _players.has(peer_id):
 		raise_session_event(HEIST_EVENT_JOINED, {"peer": peer_id})
+
+
+# =====================================================================================================================
+# IS-043 — "Sorun bildir" package + "did not close cleanly" flag (S3 addendum; operasyon-guvenilirlik.md Ö2/Ö3, KR-049).
+# - `report_issue(source, image, extra)`: the zip (core/issue_report.gd: log ring + `report_dump()` + PNG + system.json with the
+#   caller's `extra`) is written on a WorkerThreadPool task; `issue_reported(path)` ("" = failed) when done. One at a time
+#   (false while one is being written). Directory: beside the executable (`Args.log_base_dir()`; dev run = project dir), fallback
+#   `report_fallback_dir` (REPORT_FALLBACK_DIR; `is_fallback_report(path)` tells the UI); `report_dir` overrides (tests). The UI side (F8 key, screenshot, notice) is ui/issue_reporter.gd.
+# - `report_dump()`: collect_dump() + the job section (heist: history, events_shared...) even without registered providers (a
+#   normal game without --dump/--log-on-exit), so every package is a checkpoint of all runs so far.
+# - Session lock (core/session_lock.gd): `start_session_lock()` (main.gd, not under automation) writes user://session-<pid>.lock,
+#   refreshes it every HEARTBEAT_SEC and removes it when Game leaves the tree (clean exit). Another process's stale lock =
+#   unclean previous session -> `unclean_exit()` / `unclean_exit_changed` (main menu line; never a modal). A fresh foreign lock
+#   (a second window) is checked once more STALE_SEC later. `clear_unclean_exit()` after "Pack the log".
+# - The structured log (core/game_log.gd) is installed by main.gd; Game unregisters it when it leaves the tree.
+# No wire format change (local files only).
+# =====================================================================================================================
+
+## Package written (`path`) or failed ("").
+signal issue_reported(path: String)
+## The unclean-previous-session flag appeared or was cleared.
+signal unclean_exit_changed()
+
+const REPORT_LOG_FILE := "user://logs/insiders.log"
+const REPORT_LOG_DIR := "user://logs"
+const REPORT_LOCK_DIR := "user://"
+const REPORT_FALLBACK_DIR := "user://reports"
+const REPORT_CATEGORY := &"report"
+const SESSION_LOG_CATEGORY := &"session"
+
+## Zip directory override ("" = beside the executable).
+var report_dir: String = ""
+## Fallback directory when the zip directory is not writable (tests point it elsewhere).
+var report_fallback_dir: String = REPORT_FALLBACK_DIR
+## Lock directory (tests point it elsewhere).
+var report_lock_dir: String = REPORT_LOCK_DIR
+var _report_task: int = -1
+var _report_job: Dictionary = {}
+var _lock_on: bool = false
+var _lock_started_at: float = 0.0
+var _lock_beat_left: float = 0.0
+var _lock_recheck_left: float = -1.0
+var _lock_fresh: Array[Dictionary] = []
+var _unclean_exit: Dictionary = {}
+
+
+func report_dump() -> Dictionary:
+	var dump: Dictionary = collect_dump()
+	if not dump.has(HEIST_DUMP_KEY):
+		dump[HEIST_DUMP_KEY] = to_json_value(_heist_dump())
+	dump["log_reason"] = "report"
+	return dump
+
+
+func report_issue(source: StringName = &"key", image: Image = null, extra: Dictionary = {}) -> bool:
+	if _report_task >= 0:
+		return false
+	_report_job = _report_make_job(source, image, extra)
+	_report_task = WorkerThreadPool.add_task(IssueReport.run_job.bind(_report_job), false, "IssueReport")
+	return true
+
+
+## Same package written on the calling thread (tests); returns the path ("" = failed) and emits `issue_reported` too.
+func report_issue_now(source: StringName = &"key", image: Image = null, extra: Dictionary = {}) -> String:
+	if _report_task >= 0:
+		return ""
+	var job: Dictionary = _report_make_job(source, image, extra)
+	IssueReport.run_job(job)
+	_report_done(job)
+	return str(job["path"])
+
+
+func is_reporting() -> bool:
+	return _report_task >= 0
+
+
+## Whether a written package (`issue_reported` path) landed in the fallback directory, not beside the executable.
+func is_fallback_report(path: String) -> bool:
+	if path.is_empty():
+		return false
+	var fallback: String = ProjectSettings.globalize_path(report_fallback_dir).simplify_path()
+	return ProjectSettings.globalize_path(path).get_base_dir().simplify_path() == fallback
+
+
+func unclean_exit() -> Dictionary:
+	return _unclean_exit
+
+
+func clear_unclean_exit() -> void:
+	if _unclean_exit.is_empty():
+		return
+	_unclean_exit = {}
+	unclean_exit_changed.emit()
+
+
+func start_session_lock() -> void:
+	if _lock_on:
+		return
+	_lock_on = true
+	var now: float = Time.get_unix_time_from_system()
+	_lock_started_at = now
+	var found: Dictionary = SessionLock.scan(report_lock_dir, OS.get_process_id(), now)
+	var stale: Array[Dictionary] = found["stale"]
+	_lock_fresh = found["fresh"]
+	_lock_recheck_left = SessionLock.STALE_SEC + 1.0 if not _lock_fresh.is_empty() else -1.0
+	_lock_beat()
+	_lock_mark_unclean(stale)
+
+
+## Removes this process's lock (clean exit); also when Game leaves the tree.
+func stop_session_lock() -> void:
+	if not _lock_on:
+		return
+	_lock_on = false
+	SessionLock.remove(SessionLock.path_for(report_lock_dir, OS.get_process_id()))
+	GameLog.i(SESSION_LOG_CATEGORY, "clean exit")
+
+
+func _report_make_job(source: StringName, image: Image, extra: Dictionary) -> Dictionary:
+	var dir: String = report_dir if not report_dir.is_empty() else Args.log_base_dir()
+	var fallback: String = ProjectSettings.globalize_path(report_fallback_dir)
+	return IssueReport.make_job(source, report_dump(), GameLog.breadcrumbs(), image, extra, dir, fallback, _unclean_exit,
+			REPORT_LOG_FILE, ProjectSettings.globalize_path(REPORT_LOG_DIR))
+
+
+func _report_done(job: Dictionary) -> void:
+	var path: String = str(job.get("path", ""))
+	if path.is_empty():
+		GameLog.w(REPORT_CATEGORY, "package not written (%s)" % error_string(int(job.get("error", FAILED))))
+	else:
+		GameLog.i(REPORT_CATEGORY, "package %s source=%s" % [ProjectSettings.globalize_path(path), job.get("source", "")])
+		if StringName(str(job.get("source", ""))) == IssueReport.SOURCE_UNCLEAN:
+			clear_unclean_exit()
+	GameLog.flush()
+	issue_reported.emit(path)
+
+
+## Per frame (Game._process): finished package, lock heartbeat and the fresh-lock recheck.
+func _report_tick(delta: float) -> void:
+	if _report_task >= 0 and WorkerThreadPool.is_task_completed(_report_task):
+		WorkerThreadPool.wait_for_task_completion(_report_task)
+		_report_task = -1
+		var job: Dictionary = _report_job
+		_report_job = {}
+		_report_done(job)
+	if not _lock_on:
+		return
+	_lock_beat_left -= delta
+	if _lock_beat_left <= 0.0:
+		_lock_beat()
+	if _lock_recheck_left > 0.0:
+		_lock_recheck_left -= delta
+		if _lock_recheck_left <= 0.0:
+			_lock_mark_unclean(SessionLock.recheck(_lock_fresh))
+			_lock_fresh.clear()
+
+
+func _lock_beat() -> void:
+	_lock_beat_left = SessionLock.HEARTBEAT_SEC
+	SessionLock.write(report_lock_dir, OS.get_process_id(), {"build": build_id(), "started_at": _lock_started_at,
+		"log": REPORT_LOG_FILE}, Time.get_unix_time_from_system())
+	GameLog.flush()
+
+
+func _lock_mark_unclean(stale: Array[Dictionary]) -> void:
+	for lock: Dictionary in stale:
+		SessionLock.remove(str(lock.get("path", "")))
+	var latest: Dictionary = SessionLock.latest(stale)
+	if latest.is_empty():
+		return
+	_unclean_exit = latest
+	GameLog.i(SESSION_LOG_CATEGORY, "previous session pid=%d build=%s did not close cleanly" % [int(latest.get("pid", 0)),
+		latest.get("build", "?")])
+	GameLog.flush()
+	unclean_exit_changed.emit()
+
+
+## Game leaving the tree (process exit): finish a package being written, drop the lock, unregister the log.
+func _report_shutdown() -> void:
+	if _report_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_report_task)
+		_report_task = -1
+	stop_session_lock()
+	GameLog.uninstall()
