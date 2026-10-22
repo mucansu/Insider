@@ -13,6 +13,11 @@ was loaded when the file was written (owner/chasers/population data belong to th
 questions, shop/order and door/bell lines; finally a short answer table for the observation form rows with a dump source
 (docs/tasarim/danisma/test-2-protokol.md §2 "D", §4). Missing or older fields (58aaaa4 .. eb5989e dumps) are skipped, never fatal;
 unknown answers read "kayıtta yok".
+Test-3 (IS-115; test-3-protokol.md §D/§F/§G): a closing "Test-3 ölçümleri" section maps the log to the protocol's V1/J2/L1-L2/M1-M2/
+J3/Q1 rows and K2/K8-K10/K12/K17 rules: vision mode per run (US-031b `vision_mode_changed`, else write-time `vision.mode`), per
+observer/player snapshot-buffer underruns + recv/sync Hz + max gap (US-015 `player_states`), prep vs job recognition (US-053
+`prep_recognized`), hold -> rescue/catch, mid-job joins (`player_joined`), fog shader, build/protocol per peer (US-027). A line or
+row appears only when its fields are in the log.
 Times: seconds from the level start (the owner brain clock; heist times such as register_emptied_at_s use the same origin).
 """
 
@@ -70,6 +75,9 @@ NOTES = {
 RUN_EVENT = "level_started"
 PEER_IN_TEXT = re.compile(r"\bp(\d+)\b")
 VERSION_KEYS = ("version", "game_version", "build", "protocol", "protocol_version")
+# Test-3 (IS-115; test-3-protokol.md §F/§G): VisionGrid.Mode order and the protocol's names for the two modes.
+VISION_MODES = ("peripheral", "directional")
+VISION_LABELS = {"peripheral": "Çevresel", "directional": "Yönlü"}
 
 
 # --------------------------------------------------------------------------------------------------------------------------------
@@ -253,7 +261,16 @@ def event_text(e: dict, names: Names) -> str:
     if kind == "player_held":
         return f"{who} tutuldu (pencere {sec(d.get('window'))} sn)"
     if kind == "player_caught":
-        return f"{who} yakalandı ({CATCHERS.get(str(d.get('by')), str(d.get('by', '?')))})"
+        extra = caught_extra(d)
+        return f"{who} yakalandı ({CATCHERS.get(str(d.get('by')), str(d.get('by', '?')))}{'; ' + extra if extra else ''})"
+    if kind == "prep_recognized":
+        return f"hazırlıkta tanındı: {who}"
+    if kind == "heist_started":
+        return "BAŞLA" + (f" ({money(d.get('players'))} oyuncu)" if "players" in d else "")
+    if kind == "vision_mode_changed":
+        return f"görüş kipi → {mode_label(d.get('mode'))}"
+    if kind == "player_joined":
+        return f"{who} işe katıldı"
     if kind == "player_rescued":
         by = f", kurtaran {names.of(d['by'])}" if "by" in d else ""
         return f"{who} kurtarıldı{by}"
@@ -275,6 +292,26 @@ def event_text(e: dict, names: Names) -> str:
         return f"itme: {who} → {d.get('npc', '?')}" + (" (sakin)" if d.get("calm") else "")
     rest = ", ".join(f"{k}={names.of(v) if k == 'peer' else v}" for k, v in d.items())
     return f"{kind}" + (f" ({rest})" if rest else "")
+
+
+def caught_extra(d: dict) -> str:
+    """player_caught fields beyond peer/by (IS-057 lag allowance / staleness, when the build writes them)."""
+    return ", ".join(f"{k}={v}" for k, v in d.items() if k not in ("peer", "by", "t"))
+
+
+def mode_name(v: Any) -> str | None:
+    """Vision mode as its dump name: int (VisionGrid.Mode, session event) or name (dump `vision.mode`); None if unknown."""
+    if isinstance(v, str) and v:
+        return v
+    x = num(v)
+    if x is not None and int(x) in (0, 1):
+        return VISION_MODES[int(x)]
+    return None
+
+
+def mode_label(v: Any) -> str:
+    name = mode_name(v)
+    return VISION_LABELS.get(name, name) if name else "?"
 
 
 def events_of(run: Run, kind: str) -> list[dict]:
@@ -936,11 +973,232 @@ class Report:
             out += "; host kaybı: " + ", ".join(lost)
         return out
 
+    # -- test-3 measurements (IS-115; test-3-protokol.md §D/§F/§G) ------------------------------------------------------------
+    # Every line/row appears only when its fields are in the log (older builds: no line, never "0").
+
+    def dumps(self) -> list[dict]:
+        return [self.host] + [c for _, c in self.clients]
+
+    def run_modes(self) -> tuple[list[str | None], str]:
+        """Vision mode per run and its source. Session event `vision_mode_changed` {"mode"} (US-031b, raised right after the run's
+        `level_started`) carries forward; runs before the first change get the other mode; with no change event at all every run
+        gets the write-time `vision.mode` (the mode was never switched in this exe)."""
+        changes: list[str | None] = []
+        for run in self.runs:
+            m = None
+            for d in events_of(run, "vision_mode_changed"):
+                m = mode_name(d.get("mode")) or m
+            changes.append(m)
+        final = mode_name(get(self.host, "vision", "mode"))
+        if not any(changes):
+            if final is None:
+                return [None] * len(self.runs), ""
+            return [final] * len(self.runs), "geçiş olayı yok: kayıt anındaki kip"
+        first = next(m for m in changes if m)
+        cur = next((x for x in VISION_MODES if x != first), None) if first in VISION_MODES else None
+        out: list[str | None] = []
+        for m in changes:
+            cur = m or cur
+            out.append(cur)
+        note = "geçiş olaylarından"
+        live = next((i for i, r in enumerate(self.runs) if r.live), len(self.runs) - 1)
+        if final and out[live] and out[live] != final:
+            note += f"; UYUŞMAZLIK: kayıt anındaki kip {mode_label(final)}"
+        return out, note
+
+    def has_prep_recognition(self) -> bool:
+        """US-053 build: the host dump has `heist.prep_recognized` or a run has the session event."""
+        return "prep_recognized" in as_dict(self.host.get("heist")) or any(events_of(r, "prep_recognized") for r in self.runs)
+
+    def prep_recognized(self, run: Run) -> list[str]:
+        prep = [peer_key(d.get("peer")) for d in events_of(run, "prep_recognized")]
+        if not prep and run.live and not any(events_of(r, "prep_recognized") for r in self.runs):
+            prep = [peer_key(p) for p in as_dict(get(self.host, "heist", "prep_recognized"))]
+        return prep
+
+    def t3_l1(self, run: Run) -> str:
+        parts: list[str] = []
+        started = events_of(run, "heist_started")
+        per_run = False
+        if started:
+            d = started[0]
+            parts.append("BAŞLA" + (f" ({money(d.get('players'))} oyuncu)" if "players" in d else ""))
+            # IS-116: the start event carries the prep length and the van count of that run.
+            if num(d.get("prep_s")) is not None:
+                parts.append(f"hazırlık {sec(d.get('prep_s'))} sn")
+                per_run = True
+            if num(d.get("at_van")) is not None:
+                parts.append(f"minibüste {int(num(d.get('at_van')) or 0)}")
+                per_run = True
+        if run.live and not per_run:
+            heist = as_dict(self.host.get("heist"))
+            if num(heist.get("prep_s")) is not None and (started or heist.get("phase") == "prep"):
+                parts.append(f"hazırlık {sec(heist.get('prep_s'))} sn")
+            van = num(heist.get("prep_at_van"))
+            if van is not None and van >= 0:
+                parts.append(f"minibüste {int(van)} (kayıt anı, hazırlıkta)")
+        return "; ".join(parts)
+
+    def t3_l2(self, run: Run) -> str:
+        if not self.has_prep_recognition():
+            return ""
+        n = self.names
+        prep = self.prep_recognized(run)
+        job: list[str] = []
+        for peer, v in as_dict(run.result.get("players")).items():
+            r = num(as_dict(v).get("recognized"))
+            if r is not None and r - prep.count(peer_key(peer)) > 0:
+                job.append(f"{n.of(peer)} {int(r - prep.count(peer_key(peer)))}")
+        out = f"hazırlık {len(prep)}" + (f" ({', '.join(n.of(p) for p in prep)})" if prep else "")
+        if run.finished:
+            out += "; iş " + (", ".join(job) if job else "0")
+        return out
+
+    def t3_m1(self, run: Run) -> str:
+        n = self.names
+        evs = [(str(as_dict(e).get("kind")), as_dict(as_dict(e).get("data"))) for e in run.events]
+        parts: list[str] = []
+        for i, (kind, d) in enumerate(evs):
+            if kind != "player_held":
+                continue
+            peer = peer_key(d.get("peer"))
+            end = "sonuç yok"
+            t0 = num(d.get("t"))
+            for kind2, d2 in evs[i + 1:]:
+                if "peer" not in d2 or peer_key(d2.get("peer")) != peer:
+                    continue
+                t1 = num(d2.get("t"))
+                took = f", {sec(t1 - t0)} sn" if t0 is not None and t1 is not None else ""  # IS-116: level-time `t`
+                if kind2 == "player_rescued":
+                    by = n.of(d2["by"]) if "by" in d2 else ""
+                    end = "kurtarıldı" + (f" ({by}{took})" if by or took else "").replace("(, ", "(")
+                    break
+                if kind2 == "player_caught":
+                    end = "yakalandı" + (f" ({took[2:]})" if took else "")
+                    break
+                if kind2 == "player_held":
+                    break
+            parts.append(f"{n.of(peer)} tutuldu → {end}")
+        return "; ".join(parts)
+
+    def t3_m2(self, run: Run) -> str:
+        return "; ".join(
+            f"{self.names.of(d.get('peer'))}: {caught_extra(d)}" for d in events_of(run, "player_caught") if caught_extra(d)
+        )
+
+    def t3_j3(self, run: Run) -> str:
+        n = self.names
+        parts = [f"{n.of(d.get('peer'))} işe katıldı" for d in events_of(run, "player_joined")]
+        left = [n.of(p) for p, v in as_dict(run.result.get("players")).items() if as_dict(v).get("left")]
+        if left:
+            parts.append("ayrıldı: " + ", ".join(left))
+        return "; ".join(parts)
+
+    def buffer_lines(self) -> list[str]:
+        """US-015: every process dumps `player_states.<peer>` for each player copy it draws; remote copies carry the snapshot
+        buffer's `underruns` (frames the buffer ran dry), `recv_hz`, `max_gap_ms` and the configured `sync_hz`. Copies are
+        respawned per level: the counts belong to the run loaded at write time."""
+        n = self.names
+        out: list[str] = []
+        for d in self.dumps():
+            own = peer_key(d.get("peer_id")) if d.get("peer_id") is not None else None
+            heist = as_dict(d.get("heist"))
+            level_s = (num(heist.get("prep_s")) or 0.0) + (num(heist.get("elapsed")) or 0.0)
+            for peer, st in as_dict(d.get("player_states")).items():
+                st = as_dict(st)
+                if peer_key(peer) == own or not any(k in st for k in ("underruns", "recv_hz", "max_gap_ms")):
+                    continue
+                parts = []
+                if "underruns" in st:
+                    u = num(st.get("underruns"))
+                    rate = f" (≈{sec(u / (level_s / 60.0))}/dk)" if u is not None and level_s >= 10.0 else ""
+                    parts.append(f"tükenme {money(st.get('underruns'))}{rate}")
+                if "recv_hz" in st:
+                    parts.append(f"alış {sec(st.get('recv_hz'))} Hz" + (f" / gönderim {sec(st.get('sync_hz'))} Hz" if "sync_hz" in st else ""))
+                if "max_gap_ms" in st:
+                    parts.append(f"en uzun boşluk {money(st.get('max_gap_ms'))} ms")
+                out.append(f"{n.of(own) if own else '?'}→{n.of(peer)} " + ", ".join(parts))
+        return out
+
+    def test3(self) -> None:
+        n = self.names
+        bullets: list[str] = []
+        modes, mode_note = self.run_modes()
+        if any(modes):
+            per_run = ", ".join(f"T{r.index} {mode_label(m) if m else '?'}" for r, m in zip(self.runs, modes))
+            bullets.append(f"V1/K2 görüş kipi (koşu başına): {per_run} ({mode_note})")
+        buf = self.buffer_lines()
+        if buf:
+            bullets.append("J2/K8 tampon (US-015; gözlemci→oyuncu, son koşu; K8 eşiği > 5/dk): " + "; ".join(buf))
+        if self.has_prep_recognition():
+            counts = [len(self.prep_recognized(r)) for r in self.runs]
+            bullets.append(
+                f"L2/K9 hazırlık tanınması ≥ 2 olan koşu: {sum(1 for c in counts if c >= 2)}/{len(self.runs)} "
+                f"(≥ %50 → prep_recognized_start 30 → 20); toplam {sum(counts)}"
+            )
+        held = [len(events_of(r, "player_held")) for r in self.runs]
+        if any(held):
+            rescued = sum(len(events_of(r, "player_rescued")) for r in self.runs)
+            bullets.append(
+                f"M1/K10 tutulma olan koşu {sum(1 for h in held if h)}/{len(self.runs)}; tutulma {sum(held)}, kurtarma {rescued}"
+            )
+        joined = sum(len(events_of(r, "player_joined")) for r in self.runs)
+        if joined:
+            bullets.append(f"J3/K17 iş ortası katılım: {joined}")
+        fogs = [f"{n.of(d.get('peer_id', 1))} {d['fog_shader']}" for d in self.dumps() if "fog_shader" in d]
+        if fogs:
+            bullets.append("Q1/K12 sis shader: " + ", ".join(fogs))
+        builds = [(n.of(d.get("peer_id", 1)), d) for d in self.dumps() if "build" in d or "protocol" in d]
+        if builds:
+            ids = {(str(d.get("build")), str(d.get("protocol"))) for _, d in builds}
+            same = "aynı" if len(ids) == 1 else "UYUŞMUYOR"
+            bullets.append(
+                "Build: " + ", ".join(f"{who} {d.get('build', '?')} (protokol {d.get('protocol', '?')})" for who, d in builds)
+                + f" — {same}"
+            )
+        errors = [f"{n.of(d.get('peer_id'))} {d['join_error']}" for d in self.dumps() if as_dict(d.get("join_error"))]
+        if errors:
+            bullets.append("J3 katılım hatası: " + "; ".join(errors))
+        rows = [
+            ("V1", "Görüş kipi", lambda r: (mode_label(modes[r.index - 1]) if modes[r.index - 1] else "")
+             + (" (geçiş)" if events_of(r, "vision_mode_changed") else "")),
+            ("L1", "Hazırlık: BAŞLA, süre, minibüs", self.t3_l1),
+            ("L2", "Tanınma: hazırlık / iş", self.t3_l2),
+            ("M1", "Tutulma → sonuç", self.t3_m1),
+            ("M2", "Yakalama payı (IS-057)", self.t3_m2),
+            ("J3", "Katılım / ayrılma", self.t3_j3),
+        ]
+        table: list[str] = []
+        for rid, label, fn in rows:
+            cells = []
+            for run in self.runs:
+                try:
+                    cells.append(fn(run) or "")
+                except (KeyError, TypeError, ValueError, IndexError, AttributeError, ZeroDivisionError):
+                    cells.append("")
+            if any(cells):
+                table.append(f"| {rid} | {label} | " + " | ".join((c or "-").replace("|", "/") for c in cells) + " |")
+        if not bullets and not table:
+            return
+        self.w()
+        self.w("## Test-3 ölçümleri (test-3-protokol.md §D/§G; yalnız kayıtta olan alanlar)")
+        self.w()
+        for b in bullets:
+            self.w(f"- {b}")
+        if table:
+            if bullets:
+                self.w()
+            self.w("| # | Satır | " + " | ".join(f"T{r.index}" for r in self.runs) + " |")
+            self.w("|---|---|" + "---|" * len(self.runs))
+            for line in table:
+                self.w(line)
+
     def render(self) -> str:
         self.session()
         for run in self.runs:
             self.run_section(run)
         self.answers()
+        self.test3()
         return "\n".join(self.out).rstrip() + "\n"
 
 
