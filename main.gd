@@ -24,6 +24,8 @@ extends Node
 ## - Render measurement (IS-067; `--perf`, `--perf-seconds=N`): PerfProbe (perf_probe.gd), "render" section in the dump.
 ## - Player settings (US-025): `user://settings.cfg` is loaded and applied at startup (GameSettings) unless automated or run by a tool main
 ##   loop (unit test runner): automation/tests stay deterministic. `--window-size` keeps display settings (window mode/VSync) off.
+## - Diagnostics (IS-043): GameLog (structured log, user://logs/insiders.log), Game's session lock and the F8 reporter
+##   (ui/issue_reporter.gd, a root child that outlives scene changes); see `_install_diagnostics`.
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
 const READY_MARKER := "INSIDERS_READY"
@@ -53,7 +55,28 @@ func _ready() -> void:
 	if user_settings_allowed(Args.is_automated(), get_tree().get_script() != null):
 		GameSettings.display_enabled = Args.window_size == Vector2i.ZERO
 		GameSettings.load_and_apply()
+	_install_diagnostics()  # IS-043
 	_start.call_deferred()
+
+
+## IS-043: structured log, "Sorun bildir" (F8) and the session lock. Not under a scripted main loop (unit test runner). Automation
+## (--dump/--quit-after) keeps the in-memory log and F8 but writes no log file and no lock (parallel test processes would flag
+## each other and churn user://logs).
+func _install_diagnostics() -> void:
+	if get_tree().get_script() != null:
+		return
+	var automated: bool = Args.is_automated()
+	GameLog.install(diagnostics_log_file(automated))
+	GameLog.i(&"session", "start build=%s protocol=%d pid=%d os=%s" % [Game.build_id(), Game.PROTOCOL_VERSION,
+		OS.get_process_id(), OS.get_name()])
+	if not automated:
+		Game.start_session_lock()
+	IssueReporter.attach(get_tree().root, {"fog_shader": FogLayer.shader_name})
+
+
+## Log file of this run: Game.REPORT_LOG_FILE, none under automation.
+static func diagnostics_log_file(automated: bool) -> String:
+	return "" if automated else Game.REPORT_LOG_FILE
 
 
 ## Viewport clear colour = active tone's BG (IS-027, KR-005): dark outside the map instead of default grey (#4d4d4d).

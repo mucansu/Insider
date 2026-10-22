@@ -115,6 +115,28 @@ class FakeGameBase extends Node:
 	func build_id() -> String:
 		return build
 
+	## IS-043 (S3 addendum): unclean previous session ({} = clean) and the "Sorun bildir" call (journal "report_issue").
+	signal issue_reported(path: String)
+	signal unclean_exit_changed()
+	var unclean: Dictionary = {}
+	var report_ok: bool = true
+
+	func unclean_exit() -> Dictionary:
+		return unclean
+
+	func is_reporting() -> bool:
+		return false
+
+	## Paths the fake treats as "fell back to user://reports".
+	var fallback_paths: Array[String] = []
+
+	func is_fallback_report(path: String) -> bool:
+		return fallback_paths.has(path)
+
+	func report_issue(source: StringName = &"key", image: Image = null, extra: Dictionary = {}) -> bool:
+		journal.add(["report_issue", source, image != null, extra.has("settings")])
+		return report_ok
+
 
 ## S3 + S3 addition (alert ladder, job result). Signal emission in the test: `alert_level_changed.emit(2)` etc.
 class FakeGame extends FakeGameBase:

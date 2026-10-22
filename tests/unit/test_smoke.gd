@@ -6,6 +6,7 @@ extends TestCase
 const ACTIONS: Array[StringName] = [
 	&"move_up", &"move_down", &"move_left", &"move_right",
 	&"sprint", &"sneak", &"interact", &"intimidate", &"pause", &"toggle_debug",
+	&"report_issue",  # IS-043: F8 "Sorun bildir"
 ]
 const LAYERS: Array[String] = ["world", "players", "npcs", "interactables", "triggers", "vision_block"]
 const PHYSICS_LAYERS_SCRIPT := "res://core/physics_layers.gd"

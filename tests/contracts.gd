@@ -83,6 +83,16 @@ const LINES := {
 		"const PROTOCOL_VERSION := 11",
 		"func build_id() -> String",
 		"func last_join_error() -> Dictionary",
+		# S3 addition candidate (IS-043, "Sorun bildir" package + unclean-exit flag; mimari.md IS-043 ekleri).
+		"signal issue_reported(path: String)",
+		"signal unclean_exit_changed()",
+		"func report_dump() -> Dictionary",
+		"func report_issue(source: StringName = &\"key\", image: Image = null, extra: Dictionary = {}) -> bool",
+		"func is_reporting() -> bool",
+		"func is_fallback_report(path: String) -> bool",
+		"func unclean_exit() -> Dictionary",
+		"func clear_unclean_exit() -> void",
+		"func start_session_lock() -> void",
 	],
 	"NoiseBus": [
 		"func emit_noise(pos: Vector2, radius: float, kind: StringName, source_peer: int = 0) -> void",

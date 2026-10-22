@@ -81,6 +81,9 @@ var game: Object = Game
 var menu_override: Callable
 ## For tests: if set, called with the missing key instead of push_warning for missing text.
 var warning_override: Callable
+## IS-043: the F8 reporter (IssueReporter.active() when not set; tests inject a fake): the pause menu's "Report a problem" goes to
+## it, and the frame drawn before the pause menu opens is held so the package shows the game, not the menu.
+var reporter: Object = null
 
 var _player: Node = null
 ## Action key of the nearby interaction target (S7 interaction_target_changed); empty = no target.
@@ -148,6 +151,10 @@ func _ready() -> void:
 	net.connect(&"host_disconnected", _on_host_disconnected)
 	net.connect(&"connection_failed", _on_connection_failed)
 	_pause_menu.leave_requested.connect(_on_leave_requested)
+	if reporter == null:
+		reporter = IssueReporter.active()
+	_pause_menu.report_requested.connect(_on_report_requested)
+	_pause_menu.visibility_changed.connect(_on_pause_visibility_changed)
 	_ping_timer.wait_time = PING_INTERVAL_SEC
 	_ping_timer.timeout.connect(refresh_ping)
 	_ping_timer.start()
@@ -226,7 +233,20 @@ func toggle_pause() -> void:
 	if _pause_menu.is_open():
 		_pause_menu.close()
 	else:
+		if reporter != null:
+			reporter.call(&"hold_frame")  # IS-043: before the menu is drawn
 		_pause_menu.open()
+
+
+## IS-043: pause menu "Report a problem (F8)".
+func _on_report_requested() -> void:
+	if reporter != null:
+		reporter.call(&"report", &"pause")
+
+
+func _on_pause_visibility_changed() -> void:
+	if not _pause_menu.visible and reporter != null:
+		reporter.call(&"release_frame")
 
 
 func is_pause_open() -> bool:
