@@ -236,6 +236,18 @@ class RobustnessTest(unittest.TestCase):
         self.assertTrue(any("host dosyası yok" in p for p in problems), problems)
         self.assertIn("Can (p5", text)
 
+    def test_fog_shader_line(self) -> None:
+        # IS-075: the playtest log's top-level "fog_shader" (full/lite) shows per peer; absent field -> no line.
+        with tempfile.TemporaryDirectory() as tmp:
+            host = write_json(tmp, "h.json", {"is_host": True, "peer_id": 1, "fog_shader": "lite",
+                                              "players": {"1": {"name": "Ana"}, "5": {"name": "Can"}}})
+            client = write_json(tmp, "c.json", {"is_host": False, "peer_id": 5, "fog_shader": "full"})
+            text, problems = kayit_ozet.summarize([host, client])
+            self.assertEqual(problems, [])
+            self.assertIn("- Sis shader: Ana lite, Can full", text)
+            text = kayit_ozet.summarize([write_json(tmp, "h2.json", {"is_host": True, "peer_id": 1})])[0]
+            self.assertNotIn("Sis shader", text)
+
     def test_accusative(self) -> None:
         for name, want in [
             ("Ikinci", "Ikinci'yi"),

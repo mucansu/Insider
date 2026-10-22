@@ -154,7 +154,11 @@ class BatTest(unittest.TestCase):
         text = raw.decode("ascii")
         for part in ("--host", "--perf", "--perf-seconds=", "--quit-after=", "--dump=", "start \"\" /wait"):
             self.assertIn(part, text)
-        code = [ln.strip().lower() for ln in text.splitlines() if not ln.strip().lower().startswith("rem")]
+        # IS-075: two rounds (full, then --low-gfx) into separate files; the decision rule is in the header.
+        for part in ("perf_%COMPUTERNAME%_full.json", "perf_%COMPUTERNAME%_lite.json", "--low-gfx", "KARAR KURALI"):
+            self.assertIn(part, text)
+        self.assertEqual(text.count("start \"\" /wait"), 2)
+        code =[ln.strip().lower() for ln in text.splitlines() if not ln.strip().lower().startswith("rem")]
         self.assertFalse([ln for ln in code if "goto" in ln or ln.startswith(":")],
                          "LF satır sonunda etiket/goto güvenilmez")
 

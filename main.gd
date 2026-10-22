@@ -46,12 +46,20 @@ var _screenshots: Array[Dictionary] = []
 
 func _ready() -> void:
 	apply_clear_color()
+	apply_low_gfx(Args.low_gfx)  # IS-075
 	_start.call_deferred()
 
 
 ## Viewport clear colour = active tone's BG (IS-027, KR-005): dark outside the map instead of default grey (#4d4d4d).
 static func apply_clear_color() -> void:
 	RenderingServer.set_default_clear_color(ThemeTokens.tone().bg_color)
+
+
+## IS-075: `--low-gfx` picks the lite vision-fog shader (FogLayer.set_lite is the single source; the settings may switch it
+## later at runtime). Without the flag nothing is changed (full stays the default; a choice made earlier is kept).
+static func apply_low_gfx(low_gfx: bool) -> void:
+	if low_gfx:
+		FogLayer.set_lite(true)
 
 
 ## Startup mode: &"host", &"join", &"menu" (menu scene exists) or &"none".
@@ -80,6 +88,8 @@ func _start() -> void:
 			backstop.timeout.connect(Net.leave)
 			backstop.timeout.connect(get_tree().quit.bind(0))
 	_start_perf()  # IS-067 (block at end of file; no-op without --perf)
+	if not Args.log_on_exit.is_empty():  # IS-075: playtest log names the fog shader ("full"/"lite"; top-level, string only)
+		Game.register_dump_provider("fog_shader", FogLayer.shader_name)
 	if Args.window_size != Vector2i.ZERO and capture_supported():
 		get_window().size = Args.window_size
 	if Args.wants_screenshots():

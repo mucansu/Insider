@@ -6,6 +6,7 @@ extends Node
 ## · --brain=STRATEGY · --seed=N · --quit-on-heist-end=SEC (test/statistics; IS-015a, block at the end of the file) · --brain-loop=SEC (IS-058b)
 ## · --log-on-exit=PATH.json (IS-102: playtest diagnostics; NOT automation, block at the end of the file)
 ## · --heist-prep (US-049 test flag: an automated host still opens the job in prep; block at the end of the file).
+## · --low-gfx (IS-075: lite vision-fog shader; block at the end of the file).
 ## Parsed from `OS.get_cmdline_user_args()` at startup (tests may call `parse()` with their own list). Unknown args go to `unknown`
 ## without a warning (e.g. the test runner's --filter); a recognised key with a bad value warns and keeps the default.
 
@@ -132,6 +133,7 @@ func parse(args: PackedStringArray) -> void:
 	_parse_brain_args()  # IS-015a
 	_parse_log_args()  # IS-102
 	_parse_heist_prep_args()  # US-049
+	_parse_low_gfx_args()  # IS-075
 
 
 ## Whether the args start a session directly (host or join).
@@ -489,4 +491,30 @@ func _parse_heist_prep_args() -> void:
 		if eq >= 0:
 			push_warning("Args: --heist-prep değer almaz (bayrak); '%s' yok sayıldı" % arg)
 		heist_prep = true
+	unknown = rest
+
+
+# =====================================================================================================================
+# IS-075 — `--low-gfx` (S6 flag). Picks the lite vision-fog shader (levels/fog/fog_layer_lite.gdshader: no screen read, no
+# saturation drop). Without it the full shader stays the default. Single source at runtime: FogLayer.set_lite(on) (settings), which
+# overrides this flag. Flag only; a value is ignored with a warning.
+# =====================================================================================================================
+
+## Whether `--low-gfx` was given.
+var low_gfx: bool = false
+
+
+func _parse_low_gfx_args() -> void:
+	low_gfx = false
+	var rest: PackedStringArray = []
+	for raw: String in unknown:
+		var arg: String = raw.strip_edges()
+		var eq: int = arg.find("=")
+		var key: String = arg.substr(0, eq) if eq >= 0 else arg
+		if key != "--low-gfx":
+			rest.append(raw)
+			continue
+		if eq >= 0:
+			push_warning("Args: --low-gfx değer almaz (bayrak); '%s' yok sayıldı" % arg)
+		low_gfx = true
 	unknown = rest
