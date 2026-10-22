@@ -253,3 +253,10 @@ HUD_HELD_NONE,Elinde: boş,Holding: nothing
 PRODUCT_NAME_BREAD,Ekmek,Bread
 PRODUCT_NAME_COLA,Kola,Cola
 PRODUCT_NAME_WATER,Damacana,Water jug
+EVENT_PLAYER_JOINED,{name} katıldı — iş sürüyor,{name} joined — the job is on
+EVENT_PLAYER_JOINED_SELF,İş sürüyor — ekibe katıldın,The job is on — you joined the crew
+EVENT_VISION_MODE_CHANGED,Görüş kipi değişti: {mode} — host seçti,Vision mode changed: {mode} — the host's pick
+END_VISION,Görüş: %s,Vision: %s
+END_VISION_HINT,Bir sonraki işte herkese uygulanır.,Applies to everyone from the next job.
+END_VISION_PENDING,Görüş: %s (sonraki işte),Vision: %s (next job)
+EVENT_VISION_MODE_CHANGED_DIRECTIONAL,Görüş kipi değişti: Yönlü — fare / sağ çubukla bakarsın (host seçti),Vision mode changed: Directional — aim with mouse / right stick (the host's pick)

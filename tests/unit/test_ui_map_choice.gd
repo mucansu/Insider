@@ -186,6 +186,8 @@ func test_host_sees_other_maps_next_first() -> void:
 	_push_key(KEY_RIGHT)
 	eq(_focused(), "MapButton", "Bir daha → Başka bakkal")
 	_push_key(KEY_RIGHT)
+	eq(_focused(), "VisionButton", "Başka bakkal → Görüş (US-031b, host)")
+	_push_key(KEY_RIGHT)
 	eq(_focused(), "ScoresButton")
 	var picked: Array[String] = []
 	screen.map_switch_requested.connect(func(p: String) -> void: picked.append(p))

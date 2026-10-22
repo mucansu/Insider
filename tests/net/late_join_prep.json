@@ -1,0 +1,25 @@
+{
+  "_doc": "US-031b AC2 (KR-048, lobi-v0 AC3) — late_join'in hazırlık varyantı: store_a (nüfus kapalı fikstür), host --heist-prep ile hazırlıkta açar, c1 hemen, c2 4 sn sonra katılır; iş başlamaz. Hazırlıkta gelen hazırlığa iner (bugünkü davranış): her peer'da evre prep, 3 oyuncu düğümü ve aynı liste, c2 kendi yuvasında (slot 2) doğar ve her peer'da aynı yerde görünür; katılım bildirimi yok (olay geçmişinde yalnız host'un koşu işareti). Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/store_a_nopop.tscn",
+  "player_scene": "res://entities/player/player.tscn",
+  "clients": 2,
+  "duration": 10,
+  "start_delay": {"c2": 4.0},
+  "args": {"host": ["--heist-prep"]},
+  "expect": [
+    {"eq": ["*.level", "res://tests/fixtures/store_a_nopop.tscn"]},
+    {"eq": ["*.heist.phase", "prep"]},
+    {"eq": ["*.heist.active", false]},
+    {"len": ["*.player_nodes", 3]},
+    {"all_equal": "player_nodes"},
+    {"has": ["*.player_nodes", "$c2"]},
+    {"len": ["*.players", 3]},
+    {"eq": ["*.players.$c2.slot", 2]},
+    {"near": ["*.players.$c2.pos", "c2.players.$c2.pos", 8]},
+    {"near": ["c2.players.$c2.pos", [176.0, 528.0], 8]},
+    {"len": ["host.events", 1]},
+    {"eq": ["host.events.0.kind", "level_started"]},
+    {"len": ["c1.events", 0]},
+    {"len": ["c2.events", 0]}
+  ]
+}

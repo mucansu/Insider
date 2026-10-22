@@ -1,0 +1,37 @@
+{
+  "_doc": "US-031b AC2 (KR-048, lobi-v0 AC3) — late_join'in iş sürerken varyantı: store_a (nüfus kapalı fikstür), host --heist-prep ile hazırlıkta açar, c1 hemen katılır, host t=4 işi başlatır (heist_started); c2 8 sn sonra, iş sürerken katılır: ekibe katılır (izleyici yok) — kendi yuvasında (slot 2) doğar, evreyi active alır, örtüsü sağlam; host herkese player_joined {peer: c2} olayı yollar ('X katıldı — iş sürüyor'; c2'de kendi metni). Host t=13 herkesi yakalatır: sonuçta c2'nin satırı var (left false, yakalandı), 3 oyuncu. Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/store_a_nopop.tscn",
+  "player_scene": "res://entities/player/player.tscn",
+  "clients": 2,
+  "duration": 17,
+  "start_delay": {"c2": 8.0},
+  "args": {"host": ["--heist-prep"]},
+  "bots": {
+    "host": "res://tests/net/bots/late_join_active_host.json"
+  },
+  "expect": [
+    {"eq": ["*.level", "res://tests/fixtures/store_a_nopop.tscn"]},
+    {"len": ["*.player_nodes", 3]},
+    {"all_equal": "player_nodes"},
+    {"eq": ["*.players.$c2.slot", 2]},
+    {"near": ["*.players.$c2.pos", "c2.players.$c2.pos", 8]},
+    {"near": ["c2.players.$c2.pos", [176.0, 528.0], 8]},
+    {"eq": ["*.heist.phase", "finished"]},
+    {"ne": ["c2.heist.started_at_s", -1.0]},
+    {"eq": ["*.heist.cover.$c2", true]},
+    {"eq": ["*.heist.result.outcome", "caught_all"]},
+    {"len": ["*.heist.result.players", 3]},
+    {"has": ["*.heist.result.players", "$c2"]},
+    {"eq": ["*.heist.result.players.$c2.left", false]},
+    {"eq": ["*.heist.result.players.$c2.caught", true]},
+    {"eq": ["*.heist.result.players.$c2.slot", 2]},
+    {"all_equal": "heist.result"},
+    {"eq": ["host.events.1.kind", "heist_started"]},
+    {"eq": ["host.events.2.kind", "player_joined"]},
+    {"same": ["host.events.2.data.peer", "c2.peer_id"]},
+    {"eq": ["c1.events.1.kind", "player_joined"]},
+    {"same": ["c1.events.1.data.peer", "c2.peer_id"]},
+    {"eq": ["c2.events.0.kind", "player_joined"]},
+    {"same": ["c2.events.0.data.peer", "c2.peer_id"]}
+  ]
+}

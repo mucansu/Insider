@@ -48,7 +48,15 @@ const INTERACT_ACTION := &"interact"
 ## Input action of the second prompt row (US-010 Q / gamepad X; IS-091).
 const ALT_ACTION := &"intimidate"
 ## IS-110 (GB-12): own-screen variants of player events (the held/caught player reads "you", not their own name).
-const SELF_EVENT_KEYS := {&"player_held": "EVENT_PLAYER_HELD_SELF", &"player_caught": "EVENT_PLAYER_CAUGHT_SELF"}
+const SELF_EVENT_KEYS := {&"player_held": "EVENT_PLAYER_HELD_SELF", &"player_caught": "EVENT_PLAYER_CAUGHT_SELF",
+	&"player_joined": "EVENT_PLAYER_JOINED_SELF"}
+## US-031b: events not shown on the host's own screen (the host made the change): the next level's vision mode took effect.
+const CLIENT_ONLY_EVENTS: Array[StringName] = [&"vision_mode_changed"]
+## US-031b: `vision_mode_changed` {"mode": int} enters the text as {mode} = the mode's menu name (MainMenu.VISION_KEYS).
+const VISION_EVENT := &"vision_mode_changed"
+const VISION_MODE_FIELD := "mode"
+## US-031b (Fable): switching to directional tells clients how to aim (mouse / right stick).
+const VISION_DIRECTIONAL_KEY := "EVENT_VISION_MODE_CHANGED_DIRECTIONAL"
 ## US-053 (KR-046): events shown only on the named player's own screen (others get no toast): the owner recognised you in prep.
 const SELF_ONLY_EVENTS: Array[StringName] = [&"prep_recognized"]
 ## Event whose text carries the rescue window ({seconds}) and the PULL key ({key}, UiInput.action_hint).
@@ -312,6 +320,8 @@ func refresh_players() -> void:
 ## If the key is missing the player sees generic text, not the raw event name, and the developer gets a warning.
 func event_text(kind: StringName, data: Dictionary) -> String:
 	var key: String = event_key(kind)
+	if kind == VISION_EVENT and int(data.get(VISION_MODE_FIELD, MainMenu.VISION_OMNI)) == MainMenu.VISION_DIRECTIONAL:
+		key = VISION_DIRECTIONAL_KEY
 	var text: String = tr(key)
 	if text == key:
 		_warn_missing_text(key)
@@ -327,6 +337,9 @@ func event_text(kind: StringName, data: Dictionary) -> String:
 		var window: float = float(data.get(HELD_WINDOW_FIELD, 0.0))
 		fields["seconds"] = ceili(maxf(window, 0.0))
 		fields["key"] = UiInput.action_hint(INTERACT_ACTION)
+	if kind == VISION_EVENT:
+		var mode: int = int(data.get(VISION_MODE_FIELD, MainMenu.VISION_OMNI))
+		fields[VISION_MODE_FIELD] = tr(str(MainMenu.VISION_KEYS.get(mode, MainMenu.VISION_KEYS[MainMenu.VISION_OMNI])))
 	return text.format(fields) if not fields.is_empty() else text
 
 
@@ -379,6 +392,8 @@ func _on_session_event(kind: StringName, data: Dictionary) -> void:
 	if not wants_toast(kind, data):
 		return
 	if kind in SELF_ONLY_EVENTS and not _is_local_peer(data):
+		return
+	if kind in CLIENT_ONLY_EVENTS and bool(net.call(&"is_host")):
 		return
 	if _is_local_peer(data) and SELF_EVENT_KEYS.has(kind):
 		show_toast(tr(str(SELF_EVENT_KEYS[kind])))

@@ -1,0 +1,7 @@
+{
+  "_doc": "late_join_active.json host botu (US-031b). Hareket yok; yalnız Game test kancaları (otomasyon + host): t=4 'start' (hazırlık -> iş, host'un E'siyle aynı yol; c1 150 ms'de de katılmış olur), t=13 'caught' all (iş biter: caught_all; iş ortasında katılan c2 de yakalanır, sonuçta satırı olur).",
+  "steps": [
+    {"t": 4.0, "heist": "start"},
+    {"t": 13.0, "heist": "caught", "data": {"all": true}}
+  ]
+}

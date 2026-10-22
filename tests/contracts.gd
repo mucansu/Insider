@@ -52,6 +52,8 @@ const LINES := {
 		"func player_exposure(peer: int) -> int",
 		"func vision_mode() -> int",
 		"func set_vision_mode(mode: int) -> void",
+		# S3 vision addition (US-031b, KR-048): the host's heist-end pick for the next level load.
+		"func next_vision_mode() -> int",
 		"func player_world_position(peer: int) -> Vector2",
 		# S3 addition candidate (US-038, escape legibility; coordinator carries it to mimari.md): read-only, no RPC.
 		"func escape_point() -> Vector2",
