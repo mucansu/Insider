@@ -44,8 +44,21 @@ const DEFAULT_PLAYER_SCENE := "res://entities/player/player.tscn"
 ##    `heist_started` event.
 ## 9: US-052 owner event kind `owner_recognize` ("You again?" balloon; old builds would drop it silently).
 ## 10: US-053 owner event kind `owner_noticed_prep` (prep recognition "?" balloon; old builds would drop it silently).
-const PROTOCOL_VERSION := 10
+## 11: US-027 handshake carries the build identity ("build" in hello/reply) and a coded reject message ({"v", "reject", "build"}).
+const PROTOCOL_VERSION := 11
 const AUTH_TIMEOUT_SEC := 10.0
+## US-027 join failure codes (`last_join_error().code`): host protocol differs (either side noticed), host's level differs from the
+## one the client loaded, the client could not load the host's level. A reject code a newer host sends that this build does not
+## know becomes JOIN_REJECTED.
+const JOIN_VERSION_MISMATCH := "version_mismatch"
+const JOIN_LEVEL_MISMATCH := "level_mismatch"
+const JOIN_LEVEL_LOAD_FAILED := "level_load_failed"
+const JOIN_REJECTED := "rejected"
+## After sending a reject the host leaves the peer in the handshake this long (the client reads the reason and leaves on its own),
+## then drops it. Disconnecting in the same frame would discard the queued reject packet (ENet resets the peer's queues).
+const AUTH_REJECT_GRACE_MS := 2000
+## Written by tools/export.sh into exported packages only (BuildInfo; missing in the editor -> "<version>+dev").
+const BUILD_INFO_PATH := "res://build_info.json"
 const MAX_NAME_LENGTH := 24
 ## Event history cap (oldest dropped). IS-102: the history spans every run of the session ("Again" keeps it; runs are separated by
 ## `level_started`), so 1024 instead of 256: a playtest session of ~15-20 runs at ~20-50 events each still fits.
@@ -64,6 +77,7 @@ const BASE_DUMP_KEYS: Array[String] = [
 	"ping_ms", "ping", "alert",
 	"vision",  # US-011b vision addendum (S3 addendum; dump built in `_vision_dump` below)
 	"session_seed",  # IS-058b (host only)
+	"build", "protocol", "join_error",  # US-027
 ]
 ## Max alert levels kept in history.
 const MAX_ALERT_HISTORY := 64
@@ -93,6 +107,13 @@ var _freeze_acks: Dictionary = {}
 var _freeze_deadline_ms: int = 0
 ## Host: peer in handshake -> reported name.
 var _auth_names: Dictionary = {}
+## Host (US-027): rejected peer still in handshake -> drop deadline (ms); `auth_reject_grace_ms` is lowered by tests.
+var _auth_rejects: Dictionary = {}
+var auth_reject_grace_ms: int = AUTH_REJECT_GRACE_MS
+## Client (US-027): why the last join attempt failed in the handshake ({} = no coded reason; see last_join_error()).
+var _join_error: Dictionary = {}
+## Cached BuildInfo label of this process (read once).
+var _build_label: String = ""
 ## Host: peer being caught up on positions -> deadline (ms).
 var _catchup: Dictionary = {}
 var _catchup_elapsed: float = 0.0
@@ -127,6 +148,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_sync_session()
+	_expire_auth_rejects()
 	_try_start_pending_level()
 	_send_catchup(delta)
 	if _alert_timer > 0.0:
@@ -269,6 +291,9 @@ func collect_dump() -> Dictionary:
 		"alert": {"level": _alert_level, "timer_left": _alert_timer, "history": _alert_history.duplicate()},
 		"vision": to_json_value(_vision_dump()),  # US-011b
 	}
+	dump["build"] = build_id()  # US-027
+	dump["protocol"] = _protocol()
+	dump["join_error"] = to_json_value(_join_error)
 	if _has_host_authority():
 		dump["session_seed"] = _session_seed  # IS-058b
 	for key: String in _dump_providers:
@@ -324,6 +349,7 @@ func _sync_session() -> void:
 
 func _begin_session() -> void:
 	_host_lost = false
+	_join_error = {}  # US-027: a new attempt forgets the previous failure
 	_run = 0
 	_session_heat_ledger.reset()  # US-052: heat/recognition carry within a session only
 	if Net.is_host():
@@ -344,6 +370,7 @@ func _end_session() -> void:
 	_players.clear()
 	_peer_ids.clear()
 	_auth_names.clear()
+	_auth_rejects.clear()
 	_events.clear()
 	_run = 0
 	_session_heat_ledger.reset()  # US-052
@@ -465,50 +492,131 @@ func _on_host_disconnected() -> void:
 
 
 # --- handshake (SceneMultiplayer auth) ---
-# The host sends the level path before acceptance; the client loads it, replies with its name and loaded path and finishes its side. The host finishes if the path matches,
-# else (bad version/format or different path) it disconnects. The host does not change level while a peer is in handshake (see _try_start_pending_level).
+# The host sends hello {"v", "level", "build"} before acceptance; the client checks the protocol, loads the level, replies with
+# {"v", "name", "level", "build"} and finishes its side. The host finishes if version and path match. The host does not change level
+# while a peer is in handshake (see _try_start_pending_level).
+# US-027 rejects carry a reason: whoever notices a problem first records it. The client records a version mismatch from the hello
+# (the hello's "v" and "build" keys keep this meaning in every future version, so any two builds can tell each other apart) or a level
+# it cannot load, then leaves (disconnect -> Net.connection_failed); the host, on a bad reply (version/format or level), sends
+# {"v", "reject": code, "build"} and drops the peer only after AUTH_REJECT_GRACE_MS (a same-frame disconnect would discard the
+# packet). An older client that does not know "reject" still sees a hello/reply whose "v" differs and leaves as before.
+
+## US-027 (S3 addendum): this process's build identity ("<version>+<git hash>", "…+dev" outside an export; `--build-override`).
+func build_id() -> String:
+	if not Args.build_override.is_empty():
+		return Args.build_override
+	if _build_label.is_empty():
+		_build_label = BuildInfo.label_at(BUILD_INFO_PATH)
+	return _build_label
+
+
+## US-027 (S3 addendum): why the last join attempt was refused in the handshake; {} for a plain network failure (unreachable,
+## timeout, host closed) or before any attempt. Keys: "code" (JOIN_*), "host_v" (host protocol, -1 unknown), "local_v",
+## "host_build" ("" unknown — e.g. a pre-US-027 host), "local_build". Kept after the failed session ends; cleared by the next attempt.
+func last_join_error() -> Dictionary:
+	return _join_error.duplicate()
+
+
+## Protocol number this process presents (PROTOCOL_VERSION; `--protocol-override` in tests).
+func _protocol() -> int:
+	return Args.protocol_override if Args.protocol_override > 0 else PROTOCOL_VERSION
+
 
 func _on_peer_authenticating(peer_id: int) -> void:
 	if Net.is_host():
-		var hello: Dictionary = {"v": PROTOCOL_VERSION, "level": _level_path}
+		var hello: Dictionary = {"v": _protocol(), "level": _level_path, "build": build_id()}
 		(multiplayer as SceneMultiplayer).send_auth(peer_id, var_to_bytes(hello))
 
 
 func _on_peer_authentication_failed(peer_id: int) -> void:
 	_auth_names.erase(peer_id)
+	_auth_rejects.erase(peer_id)
 
 
 func _on_auth_data(peer_id: int, data: PackedByteArray) -> void:
-	var sm: SceneMultiplayer = multiplayer as SceneMultiplayer
 	var msg: Variant = bytes_to_var(data)  # objects are not decoded (safe)
-	if typeof(msg) != TYPE_DICTIONARY or typeof((msg as Dictionary).get("v")) != TYPE_INT \
-			or int((msg as Dictionary)["v"]) != PROTOCOL_VERSION:
-		push_warning("Game: peer %d el sıkışması reddedildi (sürüm/biçim uyuşmuyor)" % peer_id)
-		sm.disconnect_peer(peer_id)
-		return
-	var d: Dictionary = msg
-	var level_path: String = str(d.get("level", ""))
+	var d: Dictionary = msg if typeof(msg) == TYPE_DICTIONARY else {}
 	if Net.is_host():
-		if level_path != _level_path:
-			push_warning("Game: peer %d el sıkışması reddedildi (seviye uyuşmuyor)" % peer_id)
-			sm.disconnect_peer(peer_id)
-			return
-		_auth_names[peer_id] = _sanitize_name(d.get("name", ""))
-		sm.complete_auth(peer_id)
+		_host_auth_reply(peer_id, d)
+	elif peer_id == 1:
+		_client_auth_hello(d)
+
+
+## Host: the client's reply. A rejected peer's later messages are ignored until it leaves or the grace ends.
+func _host_auth_reply(peer_id: int, d: Dictionary) -> void:
+	if _auth_rejects.has(peer_id):
 		return
-	if peer_id != 1:
+	if typeof(d.get("v")) != TYPE_INT or int(d["v"]) != _protocol():
+		_host_reject(peer_id, JOIN_VERSION_MISMATCH, "sürüm/biçim uyuşmuyor: %s" % str(d.get("v", "?")).left(16))
 		return
+	if str(d.get("level", "")) != _level_path:
+		_host_reject(peer_id, JOIN_LEVEL_MISMATCH, "seviye uyuşmuyor")
+		return
+	_auth_names[peer_id] = _sanitize_name(d.get("name", ""))
+	(multiplayer as SceneMultiplayer).complete_auth(peer_id)
+
+
+## Host: sends the coded reason and leaves the peer pending; `_expire_auth_rejects` drops it after the grace.
+func _host_reject(peer_id: int, code: String, why: String) -> void:
+	push_warning("Game: peer %d el sıkışması reddedildi (%s; %s)" % [peer_id, code, why])
+	var reject: Dictionary = {"v": _protocol(), "reject": code, "build": build_id()}
+	(multiplayer as SceneMultiplayer).send_auth(peer_id, var_to_bytes(reject))
+	_auth_rejects[peer_id] = Time.get_ticks_msec() + auth_reject_grace_ms
+
+
+## Host: drops rejected peers whose grace ended (the client normally leaves first); forgets ones no longer in handshake.
+func _expire_auth_rejects() -> void:
+	if _auth_rejects.is_empty():
+		return
+	if not Net.is_host():
+		_auth_rejects.clear()
+		return
+	var pending: PackedInt32Array = _authenticating_peers()
+	var now: int = Time.get_ticks_msec()
+	for peer_id: int in _auth_rejects.keys():
+		if not pending.has(peer_id):
+			_auth_rejects.erase(peer_id)
+		elif now >= int(_auth_rejects[peer_id]):
+			_auth_rejects.erase(peer_id)
+			(multiplayer as SceneMultiplayer).disconnect_peer(peer_id)
+
+
+## Client: the host's hello or reject. Order matters: "reject" before the "v" check (a reject from a host on another version
+## must still show its own reason).
+func _client_auth_hello(d: Dictionary) -> void:
+	_sync_session()  # the session (and its join-error reset) starts before the reason is recorded
+	var host_v: int = int(d["v"]) if typeof(d.get("v")) == TYPE_INT else -1
+	if d.has("reject"):
+		var code: String = str(d["reject"])
+		if not [JOIN_VERSION_MISMATCH, JOIN_LEVEL_MISMATCH, JOIN_LEVEL_LOAD_FAILED].has(code):
+			code = JOIN_REJECTED
+		_client_refuse(code, host_v, d.get("build"), "host reddetti")
+		return
+	if host_v != _protocol():
+		_client_refuse(JOIN_VERSION_MISMATCH, host_v, d.get("build"), "sürüm/biçim uyuşmuyor: %d" % host_v)
+		return
+	var level_path: String = str(d.get("level", ""))
 	if level_path != _level_path:
 		var ok: bool = level_path.is_empty() or (_is_level_path(level_path) and ResourceLoader.exists(level_path))
 		if ok:
 			_unload_level()
 			ok = level_path.is_empty() or _load_level_local(level_path)
 		if not ok:
-			push_error("Game: host'un seviyesi yüklenemedi: " + level_path)
-			sm.disconnect_peer(1)
+			_client_refuse(JOIN_LEVEL_LOAD_FAILED, host_v, d.get("build"), "host'un seviyesi yüklenemedi: " + level_path)
 			return
-	sm.send_auth(1, var_to_bytes({"v": PROTOCOL_VERSION, "name": _local_name, "level": _level_path}))
+	var sm: SceneMultiplayer = multiplayer as SceneMultiplayer
+	sm.send_auth(1, var_to_bytes({"v": _protocol(), "name": _local_name, "level": _level_path, "build": build_id()}))
 	sm.complete_auth(1)
+
+
+## Client: records the reason, then leaves (disconnect -> Net.connection_failed; the menu reads last_join_error()).
+func _client_refuse(code: String, host_v: int, host_build: Variant, why: String) -> void:
+	push_warning("Game: el sıkışması başarısız (%s; %s)" % [code, why])
+	_join_error = {
+		"code": code, "host_v": host_v, "local_v": _protocol(),
+		"host_build": BuildInfo.clean_label(host_build), "local_build": build_id(),
+	}
+	(multiplayer as SceneMultiplayer).disconnect_peer(1)
 
 
 # --- RPCs (host→all: "authority"; client→host: "any_peer" + sender validation) ---

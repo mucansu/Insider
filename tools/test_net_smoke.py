@@ -896,5 +896,27 @@ class TimeoutPathTest(unittest.TestCase):
             os.rmdir(tmp)
 
 
+class LatencyProofTest(unittest.TestCase):
+    """US-027: a client expected to be refused (non-zero exit code) measures no ping; the delay is proven by the others."""
+
+    class _Proxy:
+        def __init__(self, clients: int) -> None:
+            self.stats = {"clients": clients}
+
+    def test_refused_client_skips_ping(self) -> None:
+        procs = {"host": None, "c1": None, "c2": None}
+        dumps = {"host": {"ping_ms": {"5": 160}}, "c1": {"peer_id": 5, "ping_ms": {"1": 155}}, "c2": {"peer_id": 0, "ping_ms": {}}}
+        results = net_smoke.latency_proof(150, self._Proxy(2), procs, dumps, frozenset({"c2"}))
+        self.assertTrue(all(ok for ok, _ in results), results)
+        # Without the exemption the refused client fails the proof.
+        results = net_smoke.latency_proof(150, self._Proxy(2), procs, dumps)
+        self.assertFalse(all(ok for ok, _ in results))
+
+    def test_all_refused_cannot_prove(self) -> None:
+        procs = {"host": None, "c1": None}
+        results = net_smoke.latency_proof(150, self._Proxy(1), procs, {"host": {}, "c1": {}}, frozenset({"c1"}))
+        self.assertFalse(all(ok for ok, _ in results))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

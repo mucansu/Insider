@@ -105,6 +105,16 @@ class FakeGameBase extends Node:
 	func current_level() -> Node:
 		return level
 
+	## US-027 (S3 addendum): last handshake refusal ({} = none) and this build's identity.
+	var join_error: Dictionary = {}
+	var build: String = "0.1.0+test"
+
+	func last_join_error() -> Dictionary:
+		return join_error
+
+	func build_id() -> String:
+		return build
+
 
 ## S3 + S3 addition (alert ladder, job result). Signal emission in the test: `alert_level_changed.emit(2)` etc.
 class FakeGame extends FakeGameBase:

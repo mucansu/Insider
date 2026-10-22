@@ -7,6 +7,7 @@ extends Node
 ## · --log-on-exit=PATH.json (IS-102: playtest diagnostics; NOT automation, block at the end of the file)
 ## · --heist-prep (US-049 test flag: an automated host still opens the job in prep; block at the end of the file).
 ## · --low-gfx (IS-075: lite vision-fog shader; block at the end of the file).
+## · --protocol-override=N · --build-override=ID (US-027 handshake test flags; block at the end of the file).
 ## Parsed from `OS.get_cmdline_user_args()` at startup (tests may call `parse()` with their own list). Unknown args go to `unknown`
 ## without a warning (e.g. the test runner's --filter); a recognised key with a bad value warns and keeps the default.
 
@@ -134,6 +135,7 @@ func parse(args: PackedStringArray) -> void:
 	_parse_log_args()  # IS-102
 	_parse_heist_prep_args()  # US-049
 	_parse_low_gfx_args()  # IS-075
+	_parse_handshake_args()  # US-027
 
 
 ## Whether the args start a session directly (host or join).
@@ -517,4 +519,42 @@ func _parse_low_gfx_args() -> void:
 		if eq >= 0:
 			push_warning("Args: --low-gfx değer almaz (bayrak); '%s' yok sayıldı" % arg)
 		low_gfx = true
+	unknown = rest
+
+
+# =====================================================================================================================
+# US-027 — handshake test flags (S6, test only). `--protocol-override=N` (N >= 1): this process presents N instead of
+# Game.PROTOCOL_VERSION in the handshake (a "different build" without a second export; tests/net/version_mismatch.json).
+# `--build-override=ID`: this process reports ID instead of its BuildInfo identity (menu, dump, handshake). A bad value warns
+# and is ignored. Never used by a normal game.
+# =====================================================================================================================
+
+## `--protocol-override` value; 0 = not given (Game uses PROTOCOL_VERSION).
+var protocol_override: int = 0
+## `--build-override` value; "" = not given (Game.build_id() reads the build_info file).
+var build_override: String = ""
+
+
+func _parse_handshake_args() -> void:
+	protocol_override = 0
+	build_override = ""
+	var rest: PackedStringArray = []
+	for raw: String in unknown:
+		var arg: String = raw.strip_edges()
+		var eq: int = arg.find("=")
+		var key: String = arg.substr(0, eq) if eq >= 0 else arg
+		var value: String = arg.substr(eq + 1).strip_edges() if eq >= 0 else ""
+		match key:
+			"--protocol-override":
+				if value.is_valid_int() and value.to_int() >= 1:
+					protocol_override = value.to_int()
+				else:
+					push_warning("Args: geçersiz --protocol-override '%s' (>= 1 tam sayı)" % value)
+			"--build-override":
+				if value.is_empty():
+					push_warning("Args: --build-override değer ister (ör. --build-override=0.1.0+test)")
+				else:
+					build_override = value
+			_:
+				rest.append(raw)
 	unknown = rest

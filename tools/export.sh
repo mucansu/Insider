@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Windows + Linux builds (IS-005): prepares export templates, produces both platform outputs into build/ with the
 # export_presets.cfg presets, and opens and closes the build for this machine's platform headless.
-# Usage: tools/export.sh [--debug] [templates|windows|linux|smoke ...]   (with no steps all, in this order)
+# Usage: tools/export.sh [--debug] [templates|windows|linux|smoke|build_info ...]   (with no steps all but build_info, in this order)
 # --debug    (or EXPORT_DEBUG=1 in the environment; tools/ci_local.sh export and CI pass it via the environment) builds
 # with the debug template (Godot --export-debug): GDScript runtime errors land in the log with a trace,
 # a crash handler block is written on crash, OS.is_debug_build() is true. `test-*` tagged friend test
@@ -16,6 +16,14 @@
 # smoke      opens this machine's build (Windows on Windows, Linux on Linux) headless as two processes: host +
 # a client joining 127.0.0.1, both close via --quit-after; each must give code 0, a READY line,
 # no error line, a dump with exit_reason=quit_after (2 peers in the client dump).
+# build_info  (US-027) writes only the build identity JSON to $BUILD_INFO_OUT (default build/build_info.json) and prints it
+# (for tools/test_build_info.py and inspection; not part of the default steps).
+# Build identity (US-027): before every export a build_info.json ({"version", "git", "tag", "date", "protocol", "debug"}) is written
+# to the project root (= res://build_info.json, exported into the pck; Game.build_id() -> "<version>+<git>"), removed again after
+# the export (also on interrupt; it is never committed: in the editor the game shows "+dev") and copied next to the build
+# (build/<platform>/build_info.json, so it is in the zip). git = GITHUB_SHA (CI) or `git rev-parse --short=7 HEAD`, "-dirty" if the
+# tree has uncommitted changes, "nogit" without git; tag = GITHUB_REF_NAME for test-* tags, else `git describe --tags --always`.
+# The smoke step checks that both dumps carry that identity.
 # Exits non-zero on the first failure. Works with Git Bash on Windows. tools/ci_local.sh export calls this.
 set -euo pipefail
 
@@ -42,6 +50,9 @@ SMOKE_TIMEOUT_SEC=60
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+# US-027: res://build_info.json exists only during an export.
+BUILD_INFO="build_info.json"
+trap 'rm -f "$root/$BUILD_INFO"' EXIT
 
 version="$(sed -n 's/^GODOT_VERSION="\(.*\)"$/\1/p' tools/get_godot.sh)"
 if [[ "$version" != "$TEMPLATES_VERSION" ]]; then
@@ -121,9 +132,41 @@ check_log() {
 	fi
 }
 
+# US-027: writes the build identity JSON to $1 (fields in the header comment; BuildInfo / Game.build_id() read it).
+write_build_info() {
+	local out="$1" version git tag date protocol debug=false
+	version="$(sed -n 's/^config\/version="\(.*\)"\r*$/\1/p' project.godot | head -n 1)"
+	if [[ -n "${GITHUB_SHA:-}" ]]; then
+		git="${GITHUB_SHA:0:7}"
+	else
+		git="$(git rev-parse --short=7 HEAD 2>/dev/null || true)"
+		if [[ -n "$git" ]] && ! git diff --quiet HEAD -- 2>/dev/null; then git="$git-dirty"; fi
+	fi
+	[[ "$git" =~ ^[0-9a-f]{4,40}(-dirty)?$ ]] || git="nogit"
+	if [[ "${GITHUB_REF_NAME:-}" == test-* ]]; then
+		tag="$GITHUB_REF_NAME"
+	else
+		tag="$(git describe --tags --always 2>/dev/null || true)"
+	fi
+	tag="$(printf '%s' "$tag" | tr -cd '0-9A-Za-z._+-')"
+	date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	protocol="$(sed -n 's/^const PROTOCOL_VERSION := \([0-9][0-9]*\)\r*$/\1/p' autoload/game.gd | head -n 1)"
+	[[ -n "$protocol" ]] || { echo "PROTOCOL_VERSION okunamadı (autoload/game.gd)" >&2; return 1; }
+	[[ "$export_mode" == debug ]] && debug=true
+	mkdir -p "$(dirname "$out")" || return 1
+	printf '{"version": "%s", "git": "%s", "tag": "%s", "date": "%s", "protocol": %s, "debug": %s}\n' \
+		"$version" "$git" "$tag" "$date" "$protocol" "$debug" >"$out"
+}
+
+step_build_info() {
+	local out="${BUILD_INFO_OUT:-build/build_info.json}"
+	write_build_info "$out" || return 1
+	cat "$out"
+}
+
 # Exports the preset; fails if the output is missing/empty or the log has an error.
 export_preset() {
-	local preset="$1" out="$2" godot log
+	local preset="$1" out="$2" godot log code=0
 	# Uses GODOT if given, otherwise the pinned version under .tools/.
 	godot="$(bash tools/get_godot.sh)" || return 1
 	templates_installed "$(templates_dir)" || { echo "Şablonlar kurulu değil: tools/export.sh templates" >&2; return 1; }
@@ -132,8 +175,11 @@ export_preset() {
 	log="$(mktemp)"
 	# On a fresh clone without a cache import first (export does it too; so translations are ready).
 	[[ -d .godot ]] || "$godot" --headless --path . --import >"$log" 2>&1 || true
-	echo "Export ($export_mode): $preset → $out"
-	if ! "$godot" --headless --path . "--export-$export_mode" "$preset" "$out" >"$log" 2>&1; then
+	write_build_info "$BUILD_INFO" || return 1
+	echo "Export ($export_mode): $preset → $out ($(tr -d '\n' <"$BUILD_INFO"))"
+	"$godot" --headless --path . "--export-$export_mode" "$preset" "$out" >"$log" 2>&1 || code=$?
+	mv -f "$BUILD_INFO" "$(dirname "$out")/$BUILD_INFO" || return 1
+	if ((code != 0)); then
 		cat "$log"
 		rm -f "$log"
 		echo "Export başarısız: $preset" >&2
@@ -222,9 +268,23 @@ step_smoke() {
 	local ok=1
 	check_run host "$hcode" "$dir/host.log" "$hdump" true "" || ok=0
 	check_run client "$ccode" "$dir/client.log" "$cdump" false 2 || ok=0
+	# US-027: the dumps carry the identity from the build_info.json exported with this build.
+	local info version git role_dump
+	info="$(tr -d ' \r\n' <"$(dirname "$bin")/$BUILD_INFO" 2>/dev/null || true)"
+	[[ "$info" =~ \"version\":\"([^\"]*)\" ]] && version="${BASH_REMATCH[1]}" || version=""
+	[[ "$info" =~ \"git\":\"([^\"]*)\" ]] && git="${BASH_REMATCH[1]}" || git=""
+	if [[ -z "$version" || -z "$git" ]]; then
+		echo "build_info.json yok ya da eksik: $(dirname "$bin")/$BUILD_INFO" >&2
+		ok=0
+	else
+		for role_dump in "$hdump" "$cdump"; do
+			[[ "$(tr -d ' \r\n' <"$role_dump" 2>/dev/null)" == *"\"build\":\"$version+$git\""* ]] \
+				|| { echo "dökümde build $version+$git yok: $role_dump" >&2; ok=0; }
+		done
+	fi
 	rm -rf "$dir"
 	((ok)) || return 1
-	echo "Build açıldı, istemci bağlandı, ikisi de temiz kapandı (kod 0, READY, döküm exit_reason=quit_after)."
+	echo "Build açıldı, istemci bağlandı, ikisi de temiz kapandı (kod 0, READY, döküm exit_reason=quit_after, build $version+$git)."
 }
 
 export_mode=release
@@ -236,9 +296,9 @@ done
 ((${#steps[@]})) || steps=(templates windows linux smoke)
 for step in "${steps[@]}"; do
 	case "$step" in
-	templates | windows | linux | smoke) ;;
+	templates | windows | linux | smoke | build_info) ;;
 	*)
-		echo "Bilinmeyen adım: $step ([--debug] templates|windows|linux|smoke)" >&2
+		echo "Bilinmeyen adım: $step ([--debug] templates|windows|linux|smoke|build_info)" >&2
 		exit 2
 		;;
 	esac

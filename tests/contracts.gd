@@ -77,6 +77,10 @@ const LINES := {
 		"func request_map_switch(level_path: String) -> bool",
 		# S3 addition candidate (US-052, in-session heat; mimari.md US-052 ekleri): {heat, active, recognized, known}; read-only.
 		"func session_heat_state() -> Dictionary",
+		# S3 addition candidate (US-027, handshake reasons + build identity; mimari.md US-027 ekleri).
+		"const PROTOCOL_VERSION := 11",
+		"func build_id() -> String",
+		"func last_join_error() -> Dictionary",
 	],
 	"NoiseBus": [
 		"func emit_noise(pos: Vector2, radius: float, kind: StringName, source_peer: int = 0) -> void",
@@ -120,6 +124,9 @@ const LINES := {
 		"var heist_prep: bool",
 		# IS-075: lite vision-fog shader (only switches lite on).
 		"var low_gfx: bool",
+		# US-027: handshake test flags (--protocol-override / --build-override).
+		"var protocol_override: int",
+		"var build_override: String",
 	],
 	# S6 addition (IS-015a): bot brain surface the statistics runner (IS-015b) relies on (entities/player/bot_brain.gd; checked in
 	# tests/unit/test_bot_brain.gd). Dump section "brain": strategy, seed, role, phase, phase_log, stuck_s (+ counters).

@@ -6,6 +6,8 @@
 .tools/
 # export çıktıları
 build/
+# US-027: build kimliği; tools/export.sh yalnız export süresince kökte yazar
+/build_info.json
 *.tmp
 # Python
 __pycache__/

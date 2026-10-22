@@ -1,0 +1,34 @@
+{
+  "_doc": "US-027 AC1/AC4 (late_join sürüm farkı varyantı): host oturumu açar, c1 aynı sürümle katılır; c2 host hazır olduktan 2 sn sonra farklı protokolle (--protocol-override=99, yalnız test) katılmaya çalışır. c2 el sıkışmasında reddedilir, connection_failed ile çıkar (kod 1) ve dökümünde nedeni (version_mismatch) ile iki build kimliğini taşır (host'unki hello'dan gelir); seviye yüklenmez. Host ve c1 oturumu bozulmaz (2 oyuncu). Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/empty_level.tscn",
+  "player_scene": "res://tests/fixtures/dummy_player.tscn",
+  "clients": 2,
+  "duration": 8,
+  "start_delay": {"c2": 2.0},
+  "args": {
+    "host": ["--build-override=0.1.0+hosttest"],
+    "c2": ["--protocol-override=99", "--build-override=0.1.0+c2test"]
+  },
+  "exit_codes": {"c2": 1},
+  "expect": [
+    {"eq": ["c2.exit_reason", "connection_failed"]},
+    {"eq": ["c2.join_error.code", "version_mismatch"]},
+    {"same": ["c2.join_error.host_v", "host.protocol"]},
+    {"eq": ["c2.join_error.local_v", 99]},
+    {"eq": ["c2.protocol", 99]},
+    {"eq": ["c2.join_error.host_build", "0.1.0+hosttest"]},
+    {"same": ["c2.join_error.host_build", "host.build"]},
+    {"eq": ["c2.join_error.local_build", "0.1.0+c2test"]},
+    {"eq": ["c2.level", ""]},
+    {"lacks": ["host.players", "$c2"]},
+    {"lacks": ["host.peers", "$c2"]},
+    {"eq": ["host.join_error", {}]},
+    {"eq": ["c1.join_error", {}]},
+    {"same": ["c1.protocol", "host.protocol"]},
+    {"len": ["host.players", 2]},
+    {"len": ["c1.players", 2]},
+    {"has": ["host.players", "$c1"]},
+    {"eq": ["c1.level", "res://tests/fixtures/empty_level.tscn"]},
+    {"len": ["host.player_nodes", 2]}
+  ]
+}

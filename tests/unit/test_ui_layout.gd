@@ -65,6 +65,39 @@ func test_main_menu_fits() -> void:
 	)
 
 
+func test_main_menu_join_errors_fit() -> void:
+	# US-027: the longest join errors (version mismatch with both builds = longest reason; plain failure = 3 tips) fit, the reason
+	# is at most 2 lines, the build label sits inside the bottom-right corner and does not cover the form.
+	var longest_build: String = "9.99.99+" + "f".repeat(12)
+	var errors: Array[Dictionary] = [
+		{"code": "version_mismatch", "host_v": 99999, "local_v": 99998, "host_build": longest_build, "local_build": longest_build},
+		{},
+		{"code": "level_load_failed"},
+	]
+	await _each_variant(func(size: Vector2i, label: String) -> void:
+		var ctx: Dictionary = await _open_menu(size)
+		var menu: MainMenu = ctx["menu"]
+		var net: Fakes.FakeNet = ctx["net"]
+		var game: Fakes.FakeGame = ctx["game"]
+		game.build = longest_build
+		menu.call(&"_show_build")
+		for err: Dictionary in errors:
+			game.join_error = err
+			(menu.get_node("%NameEdit") as LineEdit).text = LONG_NAME
+			(menu.get_node("%JoinAddressEdit") as LineEdit).text = "100.64.0.2"
+			(menu.get_node("%JoinButton") as Button).pressed.emit()
+			net.connection_failed.emit()
+			await _settle()
+			var what: String = "%s katılma hatası %s" % [label, str(err.get("code", "ağ"))]
+			is_true((menu.get_node("%ErrorPanel") as Control).visible, what + ": hata görünür")
+			is_true((menu.get_node("%ErrorLabel") as Label).get_line_count() <= 2, what + ": neden en çok 2 satır")
+			_check_fits(menu, size, what)
+			_check_disjoint([menu.get_node("%ErrorPanel"), menu.get_node("Center/Column/Form/Cards/HostCard"),
+				menu.get_node("Center/Column/Form/Cards/JoinCard"), menu.get_node("%QuitButton"),
+				menu.get_node("%BuildLabel")], what)
+	)
+
+
 func test_pause_invite_fits() -> void:
 	# US-026: pause menu on the host, invite list open, with the most candidates (no Tailscale -> note line).
 	await _each_variant(func(size: Vector2i, label: String) -> void:

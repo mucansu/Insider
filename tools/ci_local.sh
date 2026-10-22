@@ -147,6 +147,7 @@ step_tools() {
 	py_test tools/test_kayit_ozet.py || return 1
 	py_test tools/test_warn_count.py || return 1
 	py_test tools/test_agent_guard.py || return 1
+	py_test tools/test_build_info.py || return 1  # US-027 (bash tools/export.sh build_info)
 	py_test tools/test_run_tests.py || return 1
 	if ((VERBOSE)); then
 		echo "-- GDScript uyarı sayımı (düzey 2 = kapı, diğerleri bilgi)"
