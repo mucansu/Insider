@@ -226,6 +226,9 @@ func raise_session_event(kind: StringName, data: Dictionary = {}) -> void:
 	if not _has_host_authority():
 		push_warning("Game.raise_session_event: yalnız host çağırabilir")
 		return
+	if kind in HEIST_TIMED_EVENTS:  # IS-116: hold/rescue/catch carry the level clock as `t` (added; other keys untouched)
+		data = data.duplicate()
+		data["t"] = snappedf(_heist_level_t, 0.01)
 	_to_all(&"_rpc_session_event", [kind, data])
 
 
@@ -2382,6 +2385,8 @@ const HEIST_START_SCRIPT := "res://entities/props/interactable.gd"
 const HEIST_START_KEY := "INTERACT_HEIST_START"
 const HEIST_START_RANGE := 48.0
 const HEIST_EVENT_STARTED := &"heist_started"
+## IS-116: session events whose data gets the level clock `t` (seconds, 2 decimals) when raised.
+const HEIST_TIMED_EVENTS: Array[StringName] = [&"player_held", &"player_rescued", &"player_caught"]
 ## Only the host starts the job (SceneMultiplayer server id; the offline peer id is 1 too).
 const HEIST_HOST_PEER := 1
 
@@ -2426,9 +2431,12 @@ func request_heist_start() -> bool:
 		return false
 	if not heist_in_prep():
 		return false
+	# IS-116: prep length and van count are read before the phase flips (the BAŞLA moment).
+	var prep_s: float = snappedf(_heist_prep_length(), 0.01)
+	var at_van: int = int(escape_status().get("in_zone", 0))
 	_to_all(&"_rpc_heist_phase", [HeistRules.PHASE_ACTIVE])
 	_heist_announced = true
-	raise_session_event(HEIST_EVENT_STARTED, {"players": _players.size()})
+	raise_session_event(HEIST_EVENT_STARTED, {"players": _players.size(), "at_van": at_van, "prep_s": prep_s})
 	return true
 
 
