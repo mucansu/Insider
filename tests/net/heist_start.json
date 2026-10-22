@@ -24,6 +24,8 @@
     {"eq": ["*.props.Register.emptied", true]},
     {"eq": ["host.heist.events_shared.0.kind", "heist_started"]},
     {"eq": ["host.heist.events_shared.0.data.players", 2]},
+    {"between": ["host.heist.events_shared.0.data.at_van", 1, 2]},
+    {"between": ["host.heist.events_shared.0.data.prep_s", 13.8, 16.0]},
     {"same": ["host.heist.events_shared", "c1.events"]},
     {"len": ["c2.events", 1]},
     {"eq": ["c2.events.0.kind", "player_joined"]},

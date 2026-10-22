@@ -242,6 +242,40 @@ func _open_hud() -> Array:
 	return [hud, pair[0], pair[1]]
 
 
+## IS-116: heist_started carries at_van (int, minibüs sayısı) and prep_s (float, hazırlık sn); hold/rescue/catch events gain t (level clock).
+func test_heist_started_carries_van_and_prep() -> void:
+	var me: Player = _start(true)
+	if not is_true(me != null, "yerel oyuncu"):
+		await _stop()
+		return
+	await _frames(60)
+	is_true(Game.request_heist_start(), "BAŞLA")
+	var started: Array = _events_of("heist_started")
+	if eq(started.size(), 1, "heist_started bir kez"):
+		var data: Dictionary = started[0]["data"]
+		is_true(data.has("at_van") and data["at_van"] is int, "IS-116: at_van int")
+		is_true(data.has("prep_s") and data["prep_s"] is float, "IS-116: prep_s float")
+		is_true(float(data.get("prep_s", -1.0)) >= 0.5, "IS-116: hazırlık en az yarım sn sürdü")
+		is_true(data.has("players"), "IS-116: players korunur")
+	await _stop()
+
+
+func test_timed_events_get_level_clock() -> void:
+	var me: Player = _start(true)
+	if not is_true(me != null, "yerel oyuncu"):
+		await _stop()
+		return
+	await _frames(30)
+	Game.raise_session_event(&"player_held", {"peer": 1, "window": 5.0})
+	var held: Array = _events_of("player_held")
+	if eq(held.size(), 1, "player_held bir kez"):
+		var data: Dictionary = held[0]["data"]
+		eq(data.get("peer"), 1, "mevcut peer alanı korunur")
+		eq(data.get("window"), 5.0, "mevcut window alanı korunur")
+		is_true(data.has("t") and float(data["t"]) >= 0.25, "IS-116: t seviye saati (sn)")
+	await _stop()
+
+
 func test_hud_prep_prompt_text() -> void:
 	var opened: Array = await _open_hud()
 	var hud: Hud = opened[0]
