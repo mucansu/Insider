@@ -506,3 +506,117 @@ func test_host_card_invite_follows_port_and_copies() -> void:
 	eq(copied, ["100.101.2.3:7790"] as Array[String])
 	(_node("HostPortEdit") as LineEdit).text_changed.emit("80")
 	eq(invite.invite_text(), "100.101.2.3:7777", "geçersiz portta varsayılan")
+
+
+# --- US-027: coded join errors, "what you can do" items, build identity ---
+
+func _tips_text() -> String:
+	var tips: Label = _node("ErrorTips") as Label
+	return tips.text if tips.visible else ""
+
+
+func _header_visible() -> bool:
+	return (menu.get_node("Center/Column/Header") as Control).visible
+
+
+func _join_and_fail(join_error: Dictionary) -> void:
+	game.join_error = join_error
+	_type("NameEdit", "Bo")
+	_type("JoinAddressEdit", "10.0.0.9")
+	_press("JoinButton")
+	net.connection_failed.emit()
+
+
+func test_version_mismatch_names_both_builds() -> void:
+	await _open()
+	_join_and_fail({"code": "version_mismatch", "host_v": 11, "local_v": 12, "host_build": "0.1.0+abc1234",
+		"local_build": "0.1.0+def5678"})
+	eq(menu.state, MainMenu.State.IDLE)
+	var host_text: String = tr("MENU_BUILD_WITH_PROTOCOL") % ["0.1.0+abc1234", 11]
+	var local_text: String = tr("MENU_BUILD_WITH_PROTOCOL") % ["0.1.0+def5678", 12]
+	eq(_error_text(), tr("MENU_ERROR_VERSION_MISMATCH") % [host_text, local_text])
+	is_true(_error_text().contains("0.1.0+abc1234") and _error_text().contains("0.1.0+def5678"), "iki build kimliği")
+	eq(_tips_text(), "\n".join([tr("MENU_TIP_BULLET") % tr("MENU_TIP_SAME_BUILD"),
+		tr("MENU_TIP_BULLET") % tr("MENU_TIP_CHECK_BUILD")]))
+	is_false(_header_visible(), "hata başlığın yerini alır")
+	eq(_focused(), "JoinButton")
+
+
+func test_version_mismatch_with_old_host_degrades() -> void:
+	# A pre-US-027 host sends no build: "an unknown older build (protocol 10)".
+	await _open()
+	_join_and_fail({"code": "version_mismatch", "host_v": 10, "local_v": 11, "host_build": "", "local_build": "0.1.0+dev"})
+	var host_text: String = tr("MENU_BUILD_WITH_PROTOCOL") % [tr("MENU_BUILD_UNKNOWN"), 10]
+	eq(_error_text(), tr("MENU_ERROR_VERSION_MISMATCH") % [host_text, tr("MENU_BUILD_WITH_PROTOCOL") % ["0.1.0+dev", 11]])
+
+
+func test_join_error_codes_show_their_reason() -> void:
+	await _open()
+	for code: String in MainMenu.JOIN_ERROR_KEYS:
+		if code == "version_mismatch":
+			continue
+		_join_and_fail({"code": code})
+		eq(_error_text(), tr(MainMenu.JOIN_ERROR_KEYS[code]), code)
+		is_false(_tips_text().is_empty(), code + ": ne yapabilirsin maddeleri")
+	# Unknown code / no code -> the plain network text with its 3 items (AC1: unreachable/timeout keeps its text).
+	for err: Dictionary in [{"code": "future_code"}, {}]:
+		_join_and_fail(err)
+		eq(_error_text(), tr("MENU_ERROR_CONNECTION_FAILED"), str(err))
+		eq(_tips_text().split("\n").size(), 3, str(err))
+
+
+func test_pending_connection_failed_uses_join_reason() -> void:
+	# The HUD returns to the menu with MENU_ERROR_CONNECTION_FAILED when the level loaded in the handshake; the reason is still shown.
+	var pair: Array = Fakes.make_pair(self)
+	net = pair[0]
+	game = pair[1]
+	game.join_error = {"code": "level_mismatch"}
+	MainMenu.pending_error = &"MENU_ERROR_CONNECTION_FAILED"
+	viewport = autofree(SubViewport.new()) as SubViewport
+	viewport.size = Vector2i(1280, 720)
+	tree().root.add_child(viewport)
+	menu = MENU_SCENE.instantiate() as MainMenu
+	menu.net = net
+	menu.game = game
+	viewport.add_child(menu)
+	await tree().process_frame
+	eq(_error_text(), tr("MENU_ERROR_LEVEL_MISMATCH"))
+	eq(MainMenu.pending_error, &"")
+
+
+func test_busy_state_hides_tips_and_restores_header() -> void:
+	await _open()
+	_join_and_fail({})
+	is_false(_tips_text().is_empty())
+	is_false(_header_visible())
+	_press("JoinButton")
+	_press("CancelButton")
+	eq(_error_text(), "")
+	eq(_tips_text(), "")
+	is_true(_header_visible(), "hata gidince başlık döner")
+
+
+func test_build_label_shows_game_build() -> void:
+	await _open()
+	var label: Label = _node("BuildLabel") as Label
+	is_true(label.visible)
+	eq(label.text, tr("MENU_BUILD_LABEL") % "0.1.0+test")
+
+
+func test_error_texts_and_tips_exist() -> void:
+	# AC2: every error key with items has tr/en text, at most MAX_TIPS items, every item has text; every join code maps to a key
+	# with items. Reason length is checked on screen in test_ui_layout.gd (<= 2 lines).
+	var previous: String = TranslationServer.get_locale()
+	for locale: String in ["tr", "en"]:
+		TranslationServer.set_locale(locale)
+		for key: StringName in MainMenu.ERROR_TIPS:
+			ne(tr(key), String(key), "%s/%s metni" % [locale, key])
+			var tips: Array = MainMenu.ERROR_TIPS[key]
+			is_true(tips.size() <= MainMenu.MAX_TIPS, "%s en çok %d madde" % [key, MainMenu.MAX_TIPS])
+			for tip: StringName in tips:
+				ne(tr(tip), String(tip), "%s/%s metni" % [locale, tip])
+		for code: String in MainMenu.JOIN_ERROR_KEYS:
+			is_true(MainMenu.ERROR_TIPS.has(MainMenu.JOIN_ERROR_KEYS[code]), code + " maddeli")
+		for key: String in ["MENU_TIP_BULLET", "MENU_BUILD_LABEL", "MENU_BUILD_WITH_PROTOCOL", "MENU_BUILD_UNKNOWN"]:
+			ne(tr(key), key, "%s/%s metni" % [locale, key])
+	TranslationServer.set_locale(previous)

@@ -7,6 +7,8 @@ extends Control
 ## US-026: name and last joined address come from the ConnectInfo settings file and are written on host/join; the host card shows the invite address (Copy); the join card has Paste and the port under "Advanced".
 ## US-050: the host card has a map picker (registry maps from `Game.map_list()`, S3 addendum; hidden if Game lacks it); hosting loads the
 ## picked map. A `--level=` argument wins (picker disabled, shows it). The last pick is remembered for this process only (`remembered_map`).
+## US-027: every error = reason (<= 2 lines) + up to 3 "what you can do" items (ERROR_TIPS); a failed join shows the handshake reason
+## from `Game.last_join_error()` (version mismatch names both builds); the build identity (`Game.build_id()`) sits bottom right.
 
 const SCENE_PATH := "res://ui/main_menu.tscn"
 const DEFAULT_PORT := ConnectInfo.DEFAULT_PORT
@@ -20,6 +22,29 @@ const VISION_OMNI := 0
 const VISION_DIRECTIONAL := 1
 ## Mode -> option text (option id = mode).
 const VISION_KEYS := {VISION_OMNI: "MENU_VISION_OMNI", VISION_DIRECTIONAL: "MENU_VISION_DIRECTIONAL"}
+
+## US-027: every error is a reason (<= 2 lines) + at most MAX_TIPS "what you can do" items; error key -> tip keys. While an error is
+## shown it sits above the form in place of the title (Header hidden) so the form still fits 720p.
+const MAX_TIPS := 3
+const TIP_SEPARATOR := "\n"
+const ERROR_TIPS := {
+	&"MENU_ERROR_CONNECTION_FAILED": [&"MENU_TIP_CHECK_ADDRESS", &"MENU_TIP_HOST_OPEN", &"MENU_TIP_TAILSCALE"],
+	&"MENU_ERROR_JOIN_FAILED": [&"MENU_TIP_CHECK_ADDRESS"],
+	&"MENU_ERROR_HOST_DISCONNECTED": [&"MENU_TIP_HOST_LEFT", &"MENU_TIP_RETRY"],
+	&"MENU_ERROR_HOST_FAILED": [&"MENU_TIP_CLOSE_OTHER", &"MENU_TIP_OTHER_PORT"],
+	&"MENU_ERROR_START_FAILED": [&"MENU_TIP_RETRY", &"MENU_TIP_RESTART_GAME"],
+	&"MENU_ERROR_VERSION_MISMATCH": [&"MENU_TIP_SAME_BUILD", &"MENU_TIP_CHECK_BUILD"],
+	&"MENU_ERROR_LEVEL_MISMATCH": [&"MENU_TIP_RETRY", &"MENU_TIP_SAME_BUILD"],
+	&"MENU_ERROR_LEVEL_LOAD_FAILED": [&"MENU_TIP_SAME_BUILD", &"MENU_TIP_CHECK_BUILD"],
+	&"MENU_ERROR_REJECTED": [&"MENU_TIP_SAME_BUILD", &"MENU_TIP_RETRY"],
+}
+## `Game.last_join_error().code` -> error key; an empty/unknown code is a plain network failure (MENU_ERROR_CONNECTION_FAILED).
+const JOIN_ERROR_KEYS := {
+	"version_mismatch": &"MENU_ERROR_VERSION_MISMATCH",
+	"level_mismatch": &"MENU_ERROR_LEVEL_MISMATCH",
+	"level_load_failed": &"MENU_ERROR_LEVEL_LOAD_FAILED",
+	"rejected": &"MENU_ERROR_REJECTED",
+}
 
 enum State { IDLE, CONNECTING, CONNECTED, STARTING }
 
@@ -64,6 +89,9 @@ var _starting_elapsed: float = 0.0
 @onready var _connecting_label: Label = %ConnectingLabel
 @onready var _error_panel: Control = %ErrorPanel
 @onready var _error_label: Label = %ErrorLabel
+@onready var _error_tips: Label = %ErrorTips
+@onready var _header: Control = $Center/Column/Header
+@onready var _build_label: Label = %BuildLabel
 
 
 ## Switches to the main menu scene; with `error_key` the menu shows that error on open.
@@ -102,8 +130,12 @@ func _ready() -> void:
 	_setup_focus()
 	_set_state(State.IDLE)
 	_hide_error()
-	if not pending_error.is_empty():
-		_show_error(tr(pending_error))
+	_show_build()
+	if pending_error == &"MENU_ERROR_CONNECTION_FAILED":
+		_show_connection_failed()  # US-027: the HUD left after a level loaded in the handshake; the reason may be known
+		pending_error = &""
+	elif not pending_error.is_empty():
+		_show_error(tr(pending_error), pending_error)
 		pending_error = &""
 	_focus_first()
 
@@ -122,7 +154,7 @@ func _on_host_pressed() -> void:
 	game.call(&"set_local_name", player_name)
 	var err: int = net.call(&"host", port)
 	if err != OK:
-		_show_error(tr(&"MENU_ERROR_HOST_FAILED") % port)
+		_show_error(tr(&"MENU_ERROR_HOST_FAILED") % port, &"MENU_ERROR_HOST_FAILED")
 		_host_port_edit.grab_focus()
 		return
 	if supports_vision():
@@ -330,7 +362,9 @@ func _on_connected_to_host() -> void:
 
 
 func _on_connection_failed() -> void:
-	_back_to_form(&"MENU_ERROR_CONNECTION_FAILED")
+	_set_state(State.IDLE)
+	_show_connection_failed()
+	_join_button.grab_focus()
 
 
 func _on_host_disconnected() -> void:
@@ -345,7 +379,7 @@ func _on_level_loaded(_level: Node) -> void:
 ## Returns to the form with an error; focus goes to `focus` (Join if not given).
 func _back_to_form(error_key: StringName, focus: Control = null) -> void:
 	_set_state(State.IDLE)
-	_show_error(tr(error_key))
+	_show_error(tr(error_key), error_key)
 	(focus if focus != null else _join_button).grab_focus()
 
 
@@ -357,18 +391,64 @@ func _valid_name() -> String:
 
 
 func _fail(error_key: StringName, focus: Control) -> void:
-	_show_error(tr(error_key))
+	_show_error(tr(error_key), error_key)
 	focus.grab_focus()
 
 
-func _show_error(text: String) -> void:
+## Shows the reason `text` and the "what you can do" items of `error_key` (ERROR_TIPS; none if the key has no tips).
+func _show_error(text: String, error_key: StringName = &"") -> void:
 	_error_label.text = text
+	var lines: PackedStringArray = []
+	for tip: StringName in error_tips(error_key):
+		lines.append(tr(&"MENU_TIP_BULLET") % tr(tip))
+	_error_tips.text = TIP_SEPARATOR.join(lines)
+	_error_tips.visible = not lines.is_empty()
 	_error_panel.show()
+	_header.hide()  # the error takes the title's place (720p height budget)
 
 
 func _hide_error() -> void:
 	_error_label.text = ""
+	_error_tips.text = ""
+	_error_tips.hide()
 	_error_panel.hide()
+	_header.show()
+
+
+## US-027: tip keys of an error key (at most MAX_TIPS).
+static func error_tips(error_key: StringName) -> Array:
+	return (ERROR_TIPS.get(error_key, []) as Array).slice(0, MAX_TIPS)
+
+
+## US-027: a failed join shows the handshake reason if Game knows one (S3 addendum `last_join_error()`), otherwise the plain
+## network text (unreachable / timeout / host closed).
+func _show_connection_failed() -> void:
+	var err: Dictionary = game.call(&"last_join_error") if game.has_method(&"last_join_error") else {}
+	var key: StringName = JOIN_ERROR_KEYS.get(str(err.get("code", "")), &"MENU_ERROR_CONNECTION_FAILED")
+	_show_error(join_error_text(key, err), key)
+
+
+## Reason text of a join error key; the version mismatch names both builds ("host has X, you have Y").
+func join_error_text(error_key: StringName, err: Dictionary) -> String:
+	if error_key != &"MENU_ERROR_VERSION_MISMATCH":
+		return tr(error_key)
+	var host_text: String = build_text(str(err.get("host_build", "")), int(err.get("host_v", -1)))
+	var local_text: String = build_text(str(err.get("local_build", "")), int(err.get("local_v", -1)))
+	return tr(error_key) % [host_text, local_text]
+
+
+## "0.1.0+a1b2c3d (protocol 11)"; a missing build/protocol (an older peer) degrades to what is known.
+func build_text(build: String, protocol: int) -> String:
+	if build.is_empty():
+		return tr(&"MENU_BUILD_UNKNOWN") if protocol < 0 else tr(&"MENU_BUILD_WITH_PROTOCOL") % [tr(&"MENU_BUILD_UNKNOWN"), protocol]
+	return build if protocol < 0 else tr(&"MENU_BUILD_WITH_PROTOCOL") % [build, protocol]
+
+
+## US-027: this build's identity in the bottom-right corner (hidden if Game has no build_id()).
+func _show_build() -> void:
+	var build: String = str(game.call(&"build_id")) if game.has_method(&"build_id") else ""
+	_build_label.text = tr(&"MENU_BUILD_LABEL") % build if not build.is_empty() else ""
+	_build_label.visible = not build.is_empty()
 
 
 func _set_state(value: State) -> void:

@@ -31,7 +31,7 @@ MENU_ERROR_ADDRESS_EMPTY,Bağlanılacak adresi yaz.,Enter the address to connect
 MENU_ERROR_ADDRESS_INVALID,Adres geçersiz; ör. 100.64.0.2 ya da 100.64.0.2:7777.,Invalid address; e.g. 100.64.0.2 or 100.64.0.2:7777.
 MENU_ERROR_HOST_FAILED,%d portunda oturum açılamadı; port kullanımda olabilir.,Could not open a session on port %d; it may be in use.
 MENU_ERROR_JOIN_FAILED,Bu adrese bağlantı başlatılamadı.,Could not start a connection to this address.
-MENU_ERROR_CONNECTION_FAILED,Bağlantı kurulamadı. Adresi ve portu kontrol et.,Could not connect. Check the address and port.
+MENU_ERROR_CONNECTION_FAILED,Bağlantı kurulamadı; host yanıt vermedi.,Could not connect; the host did not respond.
 MENU_ERROR_HOST_DISCONNECTED,Host ile bağlantı koptu.,Lost the connection to the host.
 MENU_ERROR_START_FAILED,Seviye yüklenemedi; oturum kapatıldı.,The level could not be loaded; the session was closed.
 MENU_INVITE_LABEL,DAVET ADRESİN,YOUR INVITE ADDRESS
@@ -253,3 +253,21 @@ HUD_HELD_NONE,Elinde: boş,Holding: nothing
 PRODUCT_NAME_BREAD,Ekmek,Bread
 PRODUCT_NAME_COLA,Kola,Cola
 PRODUCT_NAME_WATER,Damacana,Water jug
+MENU_ERROR_VERSION_MISMATCH,"Sürümler farklı — host'ta %s, sende %s.","Different builds: the host has %s, you have %s."
+MENU_ERROR_LEVEL_MISMATCH,Sen katılırken host harita değiştirdi; katılım iptal edildi.,The host changed maps while you were joining; the join was cancelled.
+MENU_ERROR_LEVEL_LOAD_FAILED,Host'un haritası sende yüklenemedi; paketleriniz farklı olabilir.,The host's map could not be loaded here; your packages may differ.
+MENU_ERROR_REJECTED,Host katılımı reddetti; büyük olasılıkla host daha yeni bir sürümde.,The host rejected the join; most likely the host is on a newer build.
+MENU_BUILD_LABEL,sürüm %s,build %s
+MENU_BUILD_WITH_PROTOCOL,%s (protokol %d),%s (protocol %d)
+MENU_BUILD_UNKNOWN,bilinmeyen eski bir sürüm,an unknown older build
+MENU_TIP_BULLET,• %s,• %s
+MENU_TIP_SAME_BUILD,Hepiniz aynı paketi kullanın; host'tan son zip'i iste.,Everyone needs the same package; ask the host for the latest zip.
+MENU_TIP_CHECK_BUILD,Bilgisayarında eski bir kopya kalmış olabilir; yeni zip'ten açtığından emin ol.,An old copy may still be on your PC; make sure you launched the new zip.
+MENU_TIP_RETRY,Birkaç saniye sonra yeniden dene.,Try again in a few seconds.
+MENU_TIP_CHECK_ADDRESS,Adresi ve portu host'un gönderdiğiyle karşılaştır.,Compare the address and port with what the host sent.
+MENU_TIP_HOST_OPEN,Host'un oyunu açık olmalı ve ilk açılıştaki güvenlik duvarı sorusuna 'İzin ver' demiş olmalı.,"The host's game must be open, and they must have clicked 'Allow' on the firewall prompt at first launch."
+MENU_TIP_TAILSCALE,İnternetten bağlanıyorsanız ikiniz de Tailscale'e bağlı olun.,"Over the internet, both of you need Tailscale connected."
+MENU_TIP_HOST_LEFT,Host oyundan çıkmış ya da bağlantısı kopmuş olabilir; ona sor.,The host may have quit or lost their connection; ask them.
+MENU_TIP_OTHER_PORT,Başka bir port dene (ör. 7778) ve arkadaşlarına da söyle.,Try another port (e.g. 7778) and tell your friends.
+MENU_TIP_CLOSE_OTHER,Açık kalmış başka bir oyun penceresi varsa kapat.,Close any other game window that is still open.
+MENU_TIP_RESTART_GAME,Sorun sürerse oyunu kapatıp yeniden aç.,"If it keeps happening, restart the game."

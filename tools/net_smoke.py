@@ -20,7 +20,8 @@ time: on pid reuse an unrelated process does not enter the tree (`/T` is not use
 Output (IS-090): one PASS line on success; on failure the failed expectations + error lines from each process log (first 20; if none
 the last 10 lines); with -v all expectations and full logs. An `ERROR:` / `SCRIPT ERROR:` line in a log is a failure too (except
 `allow_log`). With --latency-ms > 0 it is also verified that the delay was applied: the proxy must have mapped every client and the
-ping measured for every client (ping_ms.1 in its own dump or ping_ms.<id> in the host's) must be >= 0.8 x delay.
+ping measured for every client (ping_ms.1 in its own dump or ping_ms.<id> in the host's) must be >= 0.8 x delay; a client with a
+non-zero expected exit code (a refused join, US-027) is exempt from the ping check, another client must prove the delay.
 
 Scenario (JSON; "_doc" is a free comment):
     level         res:// level (--level to the host)                    [required]
@@ -909,19 +910,28 @@ def process_args(sc: dict, name: str) -> list[str]:
 
 
 def latency_proof(
-    latency_ms: float, proxy: LatencyProxy, procs: dict[str, Proc], dumps: dict[str, dict | None]
+    latency_ms: float,
+    proxy: LatencyProxy,
+    procs: dict[str, Proc],
+    dumps: dict[str, dict | None],
+    refused: frozenset[str] = frozenset(),
 ) -> list[tuple[bool, str]]:
-    """Whether the delay was really applied: every client went through the proxy and the measured ping >= ratio x delay."""
+    """Whether the delay was really applied: every client went through the proxy and the measured ping >= ratio x delay.
+    `refused`: clients expected to fail joining (non-zero exit code, e.g. a rejected handshake; US-027) never measure a ping;
+    they still count for the proxy mapping, and at least one other client must prove the delay."""
     clients = [n for n in procs if n != "host"]
+    measured = [n for n in clients if n not in refused]
     out = [
         (
             proxy.stats["clients"] == len(clients),
             f"gecikme: proxy {proxy.stats['clients']} istemci eşledi (beklenen {len(clients)})",
         )
     ]
+    if not measured:
+        out.append((False, "gecikme: ping ölçebilecek (katılması beklenen) istemci yok"))
     floor = LATENCY_PROOF_RATIO * latency_ms
     host_pings = (dumps.get("host") or {}).get("ping_ms", {})
-    for name in clients:
+    for name in measured:
         d = dumps.get(name) or {}
         values = []
         if isinstance(d.get("ping_ms"), dict) and "1" in d["ping_ms"]:
@@ -1169,7 +1179,8 @@ def _run(
     for exp in sc["expect"]:
         results.extend(ev.check(exp))
     if proxy is not None:
-        results.extend(latency_proof(latency_ms, proxy, procs, dumps))
+        refused = frozenset(n for n in procs if n != "host" and exit_codes.get(n, 0) != 0)
+        results.extend(latency_proof(latency_ms, proxy, procs, dumps, refused))
     failed = [r for r in results if not r[0]]
 
     ok = not failures and not failed
