@@ -27,6 +27,8 @@ const UNKNOWN_LEFT := -1.0
 var _badge: Dictionary = {}
 ## peer -> seconds left in the hold window (HELD only; UNKNOWN_LEFT if not known yet)
 var _left: Dictionary = {}
+## peer -> length of the current hold window (s; HELD with a known window only; US-023a edge-arrow ring)
+var _window: Dictionary = {}
 
 
 func badge(peer: int) -> int:
@@ -39,6 +41,17 @@ func seconds_left(peer: int) -> int:
 		return -1
 	var left: float = float(_left.get(peer, UNKNOWN_LEFT))
 	return -1 if left < 0.0 else ceili(left)
+
+
+## Share of the hold window left (1 full .. 0; US-023a ring); -1 if not held or the window is not known yet.
+func progress(peer: int) -> float:
+	if badge(peer) != Badge.HELD:
+		return -1.0
+	var left: float = float(_left.get(peer, UNKNOWN_LEFT))
+	var window: float = float(_window.get(peer, 0.0))
+	if left < 0.0 or window <= 0.0:
+		return -1.0
+	return clampf(left / window, 0.0, 1.0)
 
 
 ## Applies a session event; true if a badge changed. Other kinds are ignored.
@@ -105,6 +118,7 @@ func advance(delta: float) -> bool:
 func clear() -> void:
 	_badge.clear()
 	_left.clear()
+	_window.clear()
 
 
 ## HELD from another state starts the window; a repeat (event after status or vice versa) only fills an unknown window.
@@ -112,12 +126,17 @@ func _hold(peer: int, left: float) -> bool:
 	if badge(peer) == Badge.HELD:
 		if float(_left.get(peer, UNKNOWN_LEFT)) < 0.0 and left >= 0.0:
 			_left[peer] = left
+			_window[peer] = left
 			return true
 		return false
 	if badge(peer) == Badge.CAUGHT:
 		return false  # caught is permanent; a late hold notice does not undo it
 	_badge[peer] = Badge.HELD
 	_left[peer] = left
+	if left >= 0.0:
+		_window[peer] = left
+	else:
+		_window.erase(peer)
 	return true
 
 
@@ -129,4 +148,5 @@ func _set_badge(peer: int, value: int) -> bool:
 	else:
 		_badge[peer] = value
 	_left.erase(peer)
+	_window.erase(peer)
 	return true

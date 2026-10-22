@@ -1,0 +1,8 @@
+{
+  "_doc": "US-023a ekran görüntüsü (build/screens/us023a): rescue.json ile host'u tezgâhtan uzaklaştırır ki tutulan c1 host ekranında dışarıda kalsın (kenar oku + kalan saniye). Ağ senaryosunda kullanılmaz.",
+  "steps": [
+    {"t": 0.2, "move": [-1, 0]},
+    {"t": 2.6, "move": [0, 1]},
+    {"t": 4.6, "move": [0, 0]}
+  ]
+}

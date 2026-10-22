@@ -320,3 +320,5 @@ END_VISION_PENDING,Görüş: %s (sonraki işte),Vision: %s (next job)
 EVENT_VISION_MODE_CHANGED_DIRECTIONAL,Görüş kipi değişti: Yönlü — fare / sağ çubukla bakarsın (host seçti),Vision mode changed: Directional — aim with mouse / right stick (the host's pick)
 SETTINGS_LOW_GFX,Düşük grafik,Low graphics
 SETTINGS_LOW_GFX_NOTE,Zayıf ekran kartında sisi hafifletir; kural aynı.,Lighter fog for weak graphics cards; same rules.
+HUD_RESCUE_PROMPT,ÇEK,PULL
+PUPPET_RESCUED,Kurtarıldı!,Pulled free!

@@ -11,6 +11,8 @@ extends Node2D
 ## Vision (US-011b AC4; GDD §6.5, §14.1): puppet head and eyes follow `Player.look_dir` (body follows movement); the teammate is always fully
 ## drawn above fog (`z_index` = VisionRules.ABOVE_FOG_Z > FogLayer 50); in directional mode (`Player.is_directional_view()`) a thin 32 px /
 ## 90 deg look arc in the scarf colour (alpha 0.25) surrounds the teammate; no arc on the local player or in 360 deg mode.
+## Held/rescue (US-023a): a PlayerHoldVisual child (`HoldVisual`, created here above the name label) feeds the puppet's held pose and
+## draws the countdown ring and the "rescued" moment.
 
 const LABEL_WIDTH := 160.0
 const LABEL_GAP := 2.0
@@ -27,6 +29,7 @@ const LOOK_ARC_SEGMENTS := 12
 var _player: Player = null
 var _color: Color = Color.WHITE
 var _arc_angle: float = INF
+var _hold: PlayerHoldVisual = null
 
 @onready var _puppet: Puppet = $Puppet
 @onready var _label: Label = $NameLabel
@@ -59,6 +62,10 @@ func _ready() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.size = Vector2(LABEL_WIDTH, _label.get_minimum_size().y)
 	_label.position = Vector2(-LABEL_WIDTH * 0.5, _puppet.marker_anchor().y - LABEL_GAP - _label.size.y)
+	_hold = PlayerHoldVisual.new()
+	_hold.name = "HoldVisual"
+	add_child(_hold)
+	_hold.setup(_player, _puppet)
 	_player.identity_changed.connect(_refresh_identity)
 	_refresh_identity()
 
@@ -82,6 +89,10 @@ func react(kind: PuppetRig.Reaction) -> void:
 
 func puppet() -> Puppet:
 	return _puppet
+
+
+func hold_visual() -> PlayerHoldVisual:
+	return _hold
 
 
 ## Whether the look arc is drawn: teammate (not local) and directional vision mode.
