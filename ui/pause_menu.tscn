@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cb236ua5py3f" path="res://ui/pause_menu.gd" id="1_pause"]
 [ext_resource type="Theme" uid="uid://c4jmsv73wdge0" path="res://ui/theme/noir.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/invite_panel.tscn" id="3_invite"]
+[ext_resource type="PackedScene" path="res://ui/controls_panel.tscn" id="4_controls"]
 
 [node name="PauseMenu" type="Control"]
 layout_mode = 3
@@ -63,7 +64,17 @@ layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "PAUSE_RESUME"
 
+[node name="ControlsButton" type="Button" parent="Center/Card/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "PAUSE_CONTROLS"
+
 [node name="LeaveButton" type="Button" parent="Center/Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "PAUSE_LEAVE"
+
+[node name="Controls" parent="." instance=ExtResource("4_controls")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

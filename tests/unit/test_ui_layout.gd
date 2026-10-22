@@ -86,6 +86,23 @@ func test_pause_invite_fits() -> void:
 	)
 
 
+## US-031a: the pause menu's Controls sub-panel (6 rows, keyboard | gamepad) and the host's card with the Controls button fit.
+func test_pause_controls_fits() -> void:
+	await _each_variant(func(size: Vector2i, label: String) -> void:
+		var ctx: Dictionary = await _open_hud(size)
+		var hud: Hud = ctx["hud"]
+		var pause: PauseMenu = hud.get_node("%PauseMenu") as PauseMenu
+		hud.toggle_pause()
+		await _settle()
+		_check_fits(pause, size, label + " duraklat kartı")
+		(pause.get_node("%ControlsButton") as Button).pressed.emit()
+		await _settle()
+		is_true(pause.is_controls_open(), label + ": kontroller açık")
+		_check_fits(pause, size, label + " duraklat kontroller")
+		_check_fonts(pause, label + " duraklat kontroller")
+	)
+
+
 func test_hud_fits() -> void:
 	await _each_variant(func(size: Vector2i, label: String) -> void:
 		var ctx: Dictionary = await _open_hud(size)

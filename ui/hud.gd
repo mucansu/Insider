@@ -7,6 +7,8 @@ extends CanvasLayer
 ## IS-114 (GB-13): in prep a start marker (HeistStartMarker: ring + "START" tag on every peer, edge arrow for the host) and a
 ## permanent prep line under the escape panel (KR-045: the start point is the van; wording in `prep_line_key`).
 ## US-052: when a level opens, the in-session heat notice (`HeatNotice.lines`: hot neighbourhood, recognised players) shows as toasts.
+## US-031a (lobby v0): the prep line carries "at the van n/m" (escape zone members / session players, local count, no RPC); the host's
+## start line reads "everyone here? n/m · [E] START", "[E] START" once all are in, plus a one-time "crew complete" toast.
 ## US-053: `SELF_ONLY_EVENTS` (prep recognition) toast only on that player's screen (EVENT_PREP_RECOGNIZED, 4 s).
 ## Reads only S1/S3 signals and functions plus the local player's S7 signals. Tests swap `net` and `game` for fakes before adding to the scene; time can be advanced with `advance()`.
 
@@ -81,6 +83,8 @@ var team_status := TeamStatus.new()
 var _badges: Dictionary = {}
 ## US-049: prep reminders shown on this level (the HUD is rebuilt with every level).
 var _prep_reminders: int = 0
+## US-031a: the host's "crew complete" toast was shown on this level (once per level).
+var _crew_ready_shown: bool = false
 
 @onready var _root: Control = %Root
 @onready var _cash_value: Label = %CashValue
@@ -192,6 +196,7 @@ func advance(delta: float) -> void:
 	refresh_prep_line()
 	if team_status.advance(delta):
 		refresh_status()
+	_tick_crew_ready()
 	_tick_prep_reminder()
 
 
@@ -624,12 +629,32 @@ func _tick_prep_reminder() -> void:
 ## Host: at the start (its E prompt is "Start") -> "everyone here? [E] START" (same as the prompt, no contradiction); else "once the
 ## crew is at the van, [E] START". Client: anyone at the escape point -> "the job starts when the host presses START" (AC7: the
 ## escape countdown does not run in prep, which is correct, but has to read so); else "gather at the van".
-static func prep_line_key(in_prep: bool, host: bool, at_escape: bool, at_start: bool = false) -> String:
+## US-031a: at the start the host's line counts the crew ("HUD_PREP_START_ASK" n/m) or, everyone at the van, just "[E] START"
+## ("HUD_PREP_START_READY"); the other lines get the "at the van n/m" prefix in `prep_line_text`.
+static func prep_line_key(in_prep: bool, host: bool, at_escape: bool, at_start: bool = false, all_here: bool = false) -> String:
 	if not in_prep:
 		return ""
 	if host:
-		return "HUD_PREP_AT_ESCAPE_HOST" if at_start else "HUD_PREP_HOST"
+		if at_start:
+			return "HUD_PREP_START_READY" if all_here else "HUD_PREP_START_ASK"
+		return "HUD_PREP_HOST"
 	return "HUD_PREP_AT_ESCAPE" if at_escape else "HUD_PREP_CLIENT"
+
+
+## US-031a: (n, m) = players at the van (escape zone, Game `escape_status`, local copy) / players in the session; n <= m.
+func prep_crew_count() -> Vector2i:
+	if not is_instance_valid(game):
+		return Vector2i.ZERO
+	var crew: int = (game.call(&"players") as Dictionary).size() if game.has_method(&"players") else 0
+	var at_van: int = 0
+	if game.has_method(&"escape_status"):
+		at_van = int((game.call(&"escape_status") as Dictionary).get("in_zone", 0))
+	return Vector2i(clampi(at_van, 0, crew), crew)
+
+
+## US-031a: whether the whole crew is at the van (an empty session never is).
+static func crew_all_here(count: Vector2i) -> bool:
+	return count.y > 0 and count.x >= count.y
 
 
 ## IS-114: prep line text now (empty = hidden).
@@ -637,16 +662,31 @@ func prep_line_text() -> String:
 	if not is_instance_valid(game) or not game.has_method(&"heist_prep_s"):
 		return ""
 	var in_prep: bool = float(game.call(&"heist_prep_s")) >= 0.0
-	var at_escape: bool = false
-	if in_prep and game.has_method(&"escape_status"):
-		at_escape = int((game.call(&"escape_status") as Dictionary).get("in_zone", 0)) > 0
-	var key: String = prep_line_key(in_prep, is_instance_valid(net) and bool(net.call(&"is_host")), at_escape,
-		_target_key == START_ACTION_KEY)
-	if key.is_empty():
-		return ""
-	if key == "HUD_PREP_HOST" or key == "HUD_PREP_AT_ESCAPE_HOST":
-		return tr(key) % UiInput.action_hint(INTERACT_ACTION)
-	return tr(key)
+	var count: Vector2i = prep_crew_count() if in_prep else Vector2i.ZERO
+	var key: String = prep_line_key(in_prep, is_instance_valid(net) and bool(net.call(&"is_host")), count.x > 0,
+		_target_key == START_ACTION_KEY, crew_all_here(count))
+	var hint: String = UiInput.action_hint(INTERACT_ACTION)
+	match key:
+		"":
+			return ""
+		"HUD_PREP_START_ASK":
+			return tr(key) % [count.x, count.y, hint]
+		"HUD_PREP_START_READY":
+			return tr(key) % hint
+		"HUD_PREP_HOST":
+			return tr(&"HUD_PREP_VAN_COUNT") % [count.x, count.y, tr(key) % hint]
+	return tr(&"HUD_PREP_VAN_COUNT") % [count.x, count.y, tr(key)]
+
+
+## US-031a: host, prep, the whole crew (at least 2) at the van -> one "crew complete" toast per level.
+func _tick_crew_ready() -> void:
+	if _crew_ready_shown or not is_instance_valid(game) or not is_instance_valid(net) or not bool(net.call(&"is_host")) \
+			or not game.has_method(&"heist_prep_s") or float(game.call(&"heist_prep_s")) < 0.0:
+		return
+	var count: Vector2i = prep_crew_count()
+	if count.y >= 2 and crew_all_here(count):
+		_crew_ready_shown = true
+		show_toast(tr(&"HUD_PREP_CREW_READY"))
 
 
 ## IS-114: the permanent prep line (not a toast) under the escape panel.
