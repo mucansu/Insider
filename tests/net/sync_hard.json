@@ -1,0 +1,41 @@
+{
+  "_doc": "US-015 oyuncu senkronu ölçümü (sert ağ: --latency-ms 150 --jitter-ms 30 --loss 0.01; ag-kodu tur 2 profili; ci_local'da 0/150 ms'de de koşar). faz1_full'un rotaları ve etkileşimleri (tests/fixtures/store_a_quiet.tscn, gerçek oyuncu sahnesi), ama herkes katılıp akışlar oturana dek durur (bots/sync_hard_*.json: host/c1 +3,5 sn, c2 +1,5 sn kaydırılmış): katılma geçişi (istemcinin ilk anlık görüntüsü hareketinden ~0,25 sn sonra varır; bu sürede başkalarında doğma noktasında görünür) ölçümü kirletmez - o late_join_real/store_late_move'da. Tek koşu kapısı: her uzak kopyanın ölçülen alış hızı (player_states.recv_hz) oyuncu akışı hızına (sync_hz = PlayerTuning.sync_rate_hz) ±3 Hz yakın ve tampon tükenmesi (player_states.underruns, kare) ≤ 3 - kuklanın takılıp sıçraması budur; 20 Hz'de sert ağda her koşu 4-17 kare, 30 Hz'de 0. Konum farkı kapıda yalnız tüm süreçler < 48 px (S6); host↔istemci < 32 px hızı ayırt etmez (iki hızda da sabit gecikme 29-31 px) - yalnız çok koşulu ölçüm reçetesinde (docs/notes/mimari.md S2, kosucu sakin makinede). Son konumlar sahibininkine < 8 px, rotalar faz1_full ile aynı yerde biter (± 2 px); kimse duvar içinde değil. Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/store_a_quiet.tscn",
+  "player_scene": "res://entities/player/player.tscn",
+  "clients": 2,
+  "duration": 26,
+  "start_delay": {"c2": 1.0},
+  "bots": {
+    "host": "res://tests/net/bots/sync_hard_host.json",
+    "c1": "res://tests/net/bots/sync_hard_c1.json",
+    "c2": "res://tests/net/bots/sync_hard_c2.json"
+  },
+  "expect": [
+    {"eq": ["*.level", "res://tests/fixtures/store_a_quiet.tscn"]},
+    {"len": ["*.player_nodes", 3]},
+    {"all_equal": "player_nodes"},
+    {"eq": ["c1.interaction.successes", 1]},
+    {"eq": ["c2.interaction.successes", 1]},
+    {"samples_near": {"max_px": 48, "min_moving": 20, "move_px": 1.0}},
+    {"near": ["host.player_states.$c1.recv_hz", "host.player_states.$c1.sync_hz", 3]},
+    {"near": ["host.player_states.$c2.recv_hz", "host.player_states.$c2.sync_hz", 3]},
+    {"near": ["c1.player_states.$host.recv_hz", "c1.player_states.$host.sync_hz", 3]},
+    {"near": ["c1.player_states.$c2.recv_hz", "c1.player_states.$c2.sync_hz", 3]},
+    {"near": ["c2.player_states.$host.recv_hz", "c2.player_states.$host.sync_hz", 3]},
+    {"near": ["c2.player_states.$c1.recv_hz", "c2.player_states.$c1.sync_hz", 3]},
+    {"between": ["host.player_states.$c1.underruns", 0, 3]},
+    {"between": ["host.player_states.$c2.underruns", 0, 3]},
+    {"between": ["c1.player_states.$host.underruns", 0, 3]},
+    {"between": ["c1.player_states.$c2.underruns", 0, 3]},
+    {"between": ["c2.player_states.$host.underruns", 0, 3]},
+    {"between": ["c2.player_states.$c1.underruns", 0, 3]},
+    {"near": ["*.players.$host.pos", "host.players.$host.pos", 8]},
+    {"near": ["*.players.$c1.pos", "c1.players.$c1.pos", 8]},
+    {"near": ["*.players.$c2.pos", "c2.players.$c2.pos", 8]},
+    {"near": ["c1.players.$c1.pos", [586.08, 365.63], 2]},
+    {"near": ["c2.players.$c2.pos", [621.48, 339.87], 2]},
+    {"eq": ["*.player_states.$host.wall_frames", 0]},
+    {"eq": ["*.player_states.$c1.wall_frames", 0]},
+    {"eq": ["*.player_states.$c2.wall_frames", 0]}
+  ]
+}

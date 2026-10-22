@@ -3,8 +3,15 @@ extends TestCase
 ## dropped, waits when the buffer runs out (no extrapolation).
 
 const DELAY := 0.1
+## Fixed snapshot spacing for the interpolation-math tests (test data, not the send rate; that comes from `_send_interval()`).
 const SEND_INTERVAL := 0.05
 const SPEED := 140.0
+const TUNING := "res://data/player_tuning.tres"
+
+
+## Real send interval: single source PlayerTuning.sync_rate_hz (US-015).
+func _send_interval() -> float:
+	return (load(TUNING) as PlayerTuning).sync_interval()
 
 
 func test_interpolates_between_snapshots() -> void:
@@ -85,15 +92,16 @@ func test_clock_offset_resets_on_large_jump() -> void:
 	near(buffer.clock_offset(), 11.9, 0.0001, "0,5 sn üstü sıçramada yeniden kurulur")
 
 
-## 20 Hz send, arrivals at 75 ms +-30 ms jitter (GDD §12 hard network, one way), 60 Hz draw: the draw advances smoothly and
-## one-directionally, speed near the truth, delay ~ mean network delay + buffer, no starvation after warm-up.
+## Send at the tuning rate (30 Hz), arrivals at 75 ms +-30 ms jitter (GDD §12 hard network, one way), 60 Hz draw: the draw advances
+## smoothly and one-directionally, speed near the truth, delay ~ mean network delay + buffer, no starvation after warm-up.
 func test_jitter_is_absorbed() -> void:
 	var buffer := SnapshotBuffer.new(DELAY)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4004
+	var interval: float = _send_interval()
 	var arrivals: Array = []  # [local arrival, sender time]
-	for i: int in 120:
-		var sent: float = i * SEND_INTERVAL
+	for i: int in ceili(6.0 / interval):
+		var sent: float = i * interval
 		arrivals.append([100.0 + sent + 0.075 + rng.randf_range(-0.03, 0.03), sent])
 	arrivals.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	var next: int = 0
@@ -130,3 +138,66 @@ func test_jitter_is_absorbed() -> void:
 		mean_lag += lag / lags.size()
 	near(mean_lag, 0.075 + DELAY, 0.02, "gecikme ≈ ortalama ağ + tampon")
 	eq(buffer.underrun_count() - underruns_after_warmup, 0, "±30 ms titreşimde tampon tükenmez")
+
+
+# --- US-015: send rate vs a fixed 100 ms buffer ---
+
+## Sender at `interval`, sprint 220 px/s, one-way 75 ms + uniform +-`jitter` (order kept, like latency_proxy), every `drop_every`-th
+## packet lost (isolated single losses), 60 Hz draw for 8 s. Returns underruns after a 1 s warm-up and the buffer's diagnostics.
+func _simulate(interval: float, jitter: float, drop_every: int, rng_seed: int) -> Dictionary:
+	var buffer := SnapshotBuffer.new(DELAY)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var arrivals: Array = []
+	var last_arrival: float = 0.0
+	for i: int in ceili(8.0 / interval):
+		var sent: float = i * interval
+		var at: float = maxf(last_arrival, 100.0 + sent + 0.075 + rng.randf_range(-jitter, jitter))
+		last_arrival = at
+		if drop_every > 0 and i % drop_every == drop_every - 1:
+			continue
+		arrivals.append([at, sent])
+	var next: int = 0
+	var local: float = 100.0
+	var warm: int = -1
+	while local < 108.0:
+		while next < arrivals.size() and float(arrivals[next][0]) <= local:
+			var sent: float = arrivals[next][1]
+			buffer.push(sent, arrivals[next][0], Vector2(220.0 * sent, 0), Vector2.RIGHT, 0)
+			next += 1
+		buffer.sample(local)
+		if warm < 0 and local > 101.0:
+			warm = buffer.underrun_count()
+		local += 1.0 / 60.0
+	return {"underruns": buffer.underrun_count() - warm, "rate": buffer.receive_rate(), "gap": buffer.max_gap()}
+
+
+func test_tuning_rate_survives_single_losses_with_jitter() -> void:
+	# ag-kodu tur 2 mechanism: after one lost packet the next snapshot is 2 intervals later; at 30 Hz (67 ms) +-20 ms jitter stays inside
+	# the 100 ms buffer, at 20 Hz (100 ms) any late jitter runs it dry - the 20 Hz hard-network jumps.
+	var interval: float = _send_interval()
+	var fast: Dictionary = _simulate(interval, 0.02, 10, 1501)
+	eq(fast["underruns"], 0, "30 Hz: tek kayıp + ±20 ms titreşimde tampon tükenmez")
+	near(fast["gap"], 2.0 * interval, 0.0001, "en uzun boşluk = tek kayıp (2 aralık)")
+	near(fast["rate"], 0.9 / interval, 0.5, "alınan hız ≈ %90 x gönderim")
+	var slow: Dictionary = _simulate(0.05, 0.02, 10, 1501)
+	is_true(int(slow["underruns"]) > 0, "20 Hz: aynı ağda tampon tükenir (%d kare)" % int(slow["underruns"]))
+
+
+func test_receive_rate_and_gap_diagnostics() -> void:
+	var buffer := SnapshotBuffer.new(DELAY)
+	eq(buffer.receive_rate(), 0.0, "görüntü yok")
+	buffer.push(0.0, 5.0, Vector2.ZERO, Vector2.DOWN, 0)
+	eq(buffer.receive_rate(), 0.0, "tek görüntüde hız yok")
+	var interval: float = _send_interval()
+	for i: int in range(1, 31):
+		if i == 10:
+			continue  # one lost
+		buffer.push(i * interval, 5.0 + i * interval, Vector2.ZERO, Vector2.DOWN, 0)
+		buffer.sample(5.0 + i * interval)  # drawing trims old frames; the counters must survive it
+	is_false(buffer.push(0.5 * interval, 6.0, Vector2.ZERO, Vector2.DOWN, 0), "eski görüntü sayılmaz")
+	near(buffer.receive_rate(), 29.0 / (30.0 * interval), 0.0001, "29 görüntü / 30 aralık")
+	near(buffer.max_gap(), 2.0 * interval, 0.0001)
+	buffer.clear()
+	eq(buffer.receive_rate(), 0.0)
+	eq(buffer.max_gap(), 0.0)

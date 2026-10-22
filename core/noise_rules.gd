@@ -8,7 +8,7 @@ extends RefCounted
 enum Result { OK, BAD_POSITION, FOREIGN_PEER, KIND_NOT_ALLOWED, NO_ACTOR, TOO_FAR, SILENT, RATE }
 
 ## Max difference (px) between the sound position the client reports and the actor position the host knows. The host knows the actor's latest synced position (S7 `interaction_position`);
-## between the reliable RPC and the 20 Hz unreliable sync there is at most ~1 sync interval + frame skew: sprint 220 px/s x (0.05 + 0.05) s ~ 22 px (a small margin above the S2 range slack of 24 px).
+## between the reliable RPC and the 30 Hz unreliable sync (US-015; 20 Hz before) there is at most ~1 sync interval + frame skew: sprint 220 px/s x (0.05 + 0.05) s ~ 22 px at 20 Hz, ~18 px at 30 Hz (a small margin above the S2 range slack of 24 px).
 ## Requests beyond it are rejected: a client cannot make sound at a distant position.
 const POSITION_TOLERANCE := 32.0
 ## A ray hit this close to the sound source (px) does not cut the sound: the source's own body (e.g. a closing door leaf, a sound emitted at the door point) does not muffle it.

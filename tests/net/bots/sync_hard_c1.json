@@ -1,0 +1,14 @@
+{
+  "_doc": "sync_hard.json c1 botu (US-015): full_c1.json rotası (faz1_full) her adım +3.5 sn kaydırılmış - herkes katılıp akışlar oturana dek durur (katılma geçişi ölçülmez; o late_join_real/store_late_move'da), sonra aynı rota.",
+  "steps": [
+    {"t": 3.7, "move": [-1, 0]},
+    {"t": 5.1, "move": [1, 0]},
+    {"t": 7.5, "move": [0, -1]},
+    {"t": 8.3, "move": [1, 0]},
+    {"t": 10.8, "move": [0, -1]},
+    {"t": 11.9, "move": [-1, 0]},
+    {"t": 12.9, "move": [0, 1]},
+    {"t": 13.38, "move": [0, 0]},
+    {"t": 13.7, "hold": "interact", "dur": 3.5}
+  ]
+}
