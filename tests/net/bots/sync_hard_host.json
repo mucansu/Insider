@@ -1,0 +1,20 @@
+{
+  "_doc": "sync_hard.json host botu (US-015): full_host.json rotası (faz1_full) her adım +3.5 sn kaydırılmış - herkes katılıp akışlar oturana dek durur (katılma geçişi ölçülmez; o late_join_real/store_late_move'da), sonra aynı rota.",
+  "steps": [
+    {"t": 3.8, "move": [1, 0]},
+    {"t": 5.65, "move": [0, -1]},
+    {"t": 8.5, "move": [0, 1]},
+    {"t": 9.5, "move": [1, 0]},
+    {"t": 10.9, "move": [0, 1]},
+    {"t": 11.9, "move": [-1, 0]},
+    {"t": 13.9, "move": [0, -1]},
+    {"t": 14.7, "move": [1, 0]},
+    {"t": 15.7, "move": [0, -1]},
+    {"t": 15.7, "hold": "sneak", "dur": 1.5},
+    {"t": 17.2, "move": [-1, 0]},
+    {"t": 19.0, "move": [0, 1]},
+    {"t": 20.0, "move": [1, 0]},
+    {"t": 22.0, "move": [0, -1]},
+    {"t": 23.5, "move": [0, 0]}
+  ]
+}

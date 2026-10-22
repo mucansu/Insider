@@ -6,7 +6,7 @@ extends RefCounted
 ## - Value 0..MAX_VALUE; thresholds (KR-019: "?" 30, inspect 60, detect 100) give the level: 0 calm, 1..N threshold order.
 ## - While seen (fill > 0) the value grows by `fill x s`; while unseen (line of sight cut, outside cone, dark) it decays at `decay_per_sec` and the level falls with the value.
 ## - Seen sequence: seen steps and gaps shorter than `gap_tolerance` between them form one sequence (`seen_for` = sequence length, gaps included). In a short gap the fill stops but the sequence continues and decay does not start:
-##   fidgeting at the cone edge (11/1, 9/3 frames) or 20 Hz sync jitter does not reset the meter, and a one-frame loss after detection does not drop the level. Beyond the tolerance the sequence ends and decay runs for the time past it (real hiding).
+##   fidgeting at the cone edge (11/1, 9/3 frames) or player sync (30 Hz) jitter does not reset the meter, and a one-frame loss after detection does not drop the level. Beyond the tolerance the sequence ends and decay runs for the time past it (real hiding).
 ## - Player-favouring slack (S2, GDD §12: the host sees the player at a ~100-175 ms old position): no fill in the first `grace` s of a sequence; on leaving line of sight the fill stops at once.
 ##   So a look shorter than `grace` leaves no trace, and the last ~0.2 s of a player hiding from the host's stale view never reaches detection. Continuously seen: detect = grace + MAX / fill
 ##   (sprinting, near band: 0.2 + 1.0 s; KR decision US-006 t2). During the slack the value neither fills nor decays.

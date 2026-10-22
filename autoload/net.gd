@@ -24,7 +24,7 @@ var connect_timeout_ms: int = 5000
 
 ## ENet packet throttle (interval ms, acceleration, deceleration). ENet treats RTT jitter as congestion and dropped unreliable packets
 ## (position sync); at low latency throttle fell 32 -> 0 and cut sync for seconds (US-001 t2). Deceleration 0 = throttle never rises;
-## ENet's reliable-channel control and the game's low bandwidth (20 Hz positions) cover congestion.
+## ENet's reliable-channel control and the game's low bandwidth (30 Hz player positions, 15 Hz NPC poses) cover congestion.
 const THROTTLE_INTERVAL_MS := 5000
 const THROTTLE_ACCELERATION := 32
 const THROTTLE_DECELERATION := 0

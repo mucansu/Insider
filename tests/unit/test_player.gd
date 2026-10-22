@@ -61,6 +61,59 @@ func test_scene_uses_tuning_file() -> void:
 	is_true(player.tuning != null and player.tuning.resource_path == TUNING)
 
 
+# --- send rate (US-015 AC1) ---
+
+func test_sync_rate_is_30_hz_from_tuning() -> void:
+	var t: PlayerTuning = _tuning()
+	eq(t.sync_rate_hz, 30.0, "oyuncu akışı 30 Hz (US-015: sert ağda tampon tükenmesi 20 Hz'de her koşuda, 30 Hz'de 9/10 koşuda 0)")
+	near(t.sync_interval(), 1.0 / 30.0, 0.000001)
+	near(t.interpolation_delay, 0.1, 0.0001, "tampon 100 ms kalır (bayatlık büyümez, IS-057)")
+	eq(PlayerTuning.new().sync_interval(), 0.0, "atanmamış hız = 0 (her kare değil; oyuncu reddeder)")
+	eq(PlayerTuning.new().replication_interval(), 0.0)
+	var copy: PlayerTuning = t.duplicate() as PlayerTuning  # the loaded file is cached: never mutate it
+	copy.sync_rate_hz = 20.0
+	near(copy.sync_interval(), 0.05, 0.000001)
+
+
+## The synchronizer does not carry the remainder of an interval: on a 60 fps frame clock (frames 16.7 ms +- jitter) the engine interval
+## must sit safely between 1 and 2 frames to send on every 2nd frame (nominal 1/30 measured ~21 Hz), and stay above 1 frame.
+func test_replication_interval_lands_on_every_second_60fps_frame() -> void:
+	var t: PlayerTuning = _tuning()
+	var engine: float = t.replication_interval()
+	var frame: float = 1.0 / 60.0
+	near(engine, t.sync_interval() - PlayerTuning.FRAME_SLACK_SEC, 0.000001)
+	is_true(engine <= 2.0 * frame - 0.004, "2 kare (33,3 ms) en az 4 ms payla geçer: %.4f" % engine)
+	is_true(engine >= frame + 0.008, "tek kare (16,7 ms) 8 ms titreşimle bile geçmez")
+	var slow: PlayerTuning = t.duplicate() as PlayerTuning
+	slow.sync_rate_hz = 1000.0
+	near(slow.replication_interval(), 0.0005, 0.000001, "pay aralığın en çok yarısı")
+
+
+func test_spawned_player_applies_tuning_rate_to_synchronizer() -> void:
+	var local: Player = _spawn(1)
+	var remote: Player = _spawn(2, Vector2(100, 0))
+	var expected: float = local.tuning.replication_interval()
+	is_true(expected > 0.0)
+	for player: Player in [local, remote]:
+		var sync: MultiplayerSynchronizer = player.get_node("MultiplayerSynchronizer") as MultiplayerSynchronizer
+		near(sync.replication_interval, expected, 0.000001, "%s: aralık tuning'den" % player.name)
+	eq(local.motion_state()["sync_hz"], local.tuning.sync_rate_hz, "döküm kaynağı okur")
+
+
+func test_npc_sync_stays_15_hz() -> void:
+	# Fable (US-015): 30 Hz only for the player stream; NPC poses keep their 15 Hz (S11).
+	for path: String in ["res://entities/npc/civilian/civilian.tscn", "res://entities/npc/owner/owner.tscn",
+			"res://entities/npc/chaser/chaser.tscn"]:
+		var npc: Node = autofree((load(path) as PackedScene).instantiate())
+		var sync: MultiplayerSynchronizer = null
+		for child: Node in npc.get_children():
+			if child is MultiplayerSynchronizer:
+				sync = child as MultiplayerSynchronizer
+		if not is_true(sync != null, "%s eşitleyici" % path):
+			continue
+		near(sync.replication_interval, 0.0667, 0.0001, "%s 15 Hz" % path)
+
+
 # --- PlayerMotion (AC2) ---
 
 func test_mode_selection() -> void:
@@ -145,7 +198,7 @@ func test_scene_structure() -> void:
 	var sync: MultiplayerSynchronizer = player.get_node_or_null("MultiplayerSynchronizer") as MultiplayerSynchronizer
 	if not is_true(sync != null and sync.replication_config != null):
 		return
-	near(sync.replication_interval, 0.05, 0.0001, "20 Hz")
+	eq(sync.replication_interval, 0.0, "US-015: sahne aralık tutmaz; tek kaynak PlayerTuning.sync_rate_hz (_ready'de uygulanır)")
 	var props: Array[String] = []
 	for path: NodePath in sync.replication_config.get_properties():
 		props.append(str(path))

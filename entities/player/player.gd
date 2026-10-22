@@ -6,13 +6,16 @@ extends CharacterBody2D
 ## display_name() and identity_changed (KR-003, KR-017: replaced by the procedural puppet in Phase 2 without touching this).
 ## Local (authoritative) copy: each physics step reads PlayerInput, computes velocity with PlayerMotion, move_and_slide (collision:
 ## world only; players pass through each other and NPCs, GDD §9.2/KR-021, US-008) and writes net_* fields. No prediction or server
-## confirmation: the client is authoritative over its own movement (S2). MultiplayerSynchronizer sends net_* every 0.05 s (20 Hz, unreliable).
+## confirmation: the client is authoritative over its own movement (S2). MultiplayerSynchronizer sends net_* at `PlayerTuning.sync_rate_hz`
+## (30 Hz, US-015; unreliable); `_ready` sets its interval from the tuning, the scene holds none.
 ## Remote copy: when the synchronizer writes net_* (`synchronized`) the snapshot goes into SnapshotBuffer; position, velocity, facing and
 ## mode are produced each frame from the buffer, `PlayerTuning.interpolation_delay` (~100 ms) behind. With an empty buffer position is
 ## untouched (Game's late-join position catch-up, S3, writes it meanwhile).
 ## Automation dump (S6, `--dump` only): the local player registers "player_states": {"<peer_id>": {"mode": int, "facing": [x, y],
-## "wall_frames": int, "underruns": int}} for every player copy in the process; wall_frames = physics frames the copy (local or
-## interpolated) was inside a wall, underruns = frames the remote buffer ran dry (SnapshotBuffer).
+## "wall_frames": int, "underruns": int, "sync_hz": float, "recv_hz": float, "max_gap_ms": int, ...}} for every player copy in the
+## process; wall_frames = physics frames the copy (local or interpolated) was inside a wall, underruns = frames the remote buffer ran dry
+## (SnapshotBuffer); sync_hz = configured send rate (PlayerTuning), recv_hz / max_gap_ms = measured on a remote copy from accepted
+## snapshots' sender times (0 on the local copy; US-015).
 ## Interaction (US-005, S7 player side): every copy joins `Interactable.ACTOR_GROUP` and exposes the host-validated position via
 ## `interaction_position()`. Only the local copy's `PlayerInteraction` child finds targets and sends request/cancel each physics step
 ## (after movement); the three signals below (HUD contract) fire on the local player only. Dump registers "interaction":
@@ -26,7 +29,7 @@ extends CharacterBody2D
 ## `free_hands` if empty-handed) and reports sprinting (`is_sprinting`); the drop rule is in the bag (host).
 ## Look (US-011b AC3; GDD §6.5, S2): `look_dir` is client-authoritative. The local copy turns each physics step via LookRules from
 ## PlayerInput's look input (mouse/right stick/bot `"look"`; otherwise smooth k = 9 turn toward movement), capped at
-## `VisionTuning.max_turn_deg_per_sec` (240 deg/s); `net_look` is an 8-bit angle (LookRules.quantize, 1.4 deg step) sent at 20 Hz in the
+## `VisionTuning.max_turn_deg_per_sec` (240 deg/s); `net_look` is an 8-bit angle (LookRules.quantize, 1.4 deg step) sent at 30 Hz in the
 ## movement synchronizer. Remote copies interpolate the angle in SnapshotBuffer (100 ms) with the same cap. A held/caught player's look
 ## freezes. The host uses look in no game decision (NPC perception included).
 ## Held/caught (US-008, S3 addendum): the `Status` child (PlayerStatus, host-authoritative subtree) carries FREE/HELD/CAUGHT and hosts the
@@ -121,6 +124,7 @@ func _ready() -> void:
 		push_error("Player: tuning atanmamış; %s yükleniyor" % TUNING_PATH)
 		tuning = load(TUNING_PATH) as PlayerTuning
 	_local = is_multiplayer_authority()
+	_apply_sync_rate()
 	_buffer = SnapshotBuffer.new(tuning.interpolation_delay)
 	_noise_profile = NoiseProfile.load_default()
 	_step_noise = NoiseRules.Cadence.new(_noise_profile.step_interval)
@@ -382,6 +386,9 @@ func motion_state() -> Dictionary:
 		"look_deg": snappedf(rad_to_deg(_look_angle), 0.1),
 		"wall_frames": _wall_frames,
 		"underruns": _buffer.underrun_count() if _buffer != null else 0,
+		"sync_hz": tuning.sync_rate_hz,
+		"recv_hz": snappedf(_buffer.receive_rate(), 0.1) if _buffer != null else 0.0,
+		"max_gap_ms": roundi(_buffer.max_gap() * 1000.0) if _buffer != null else 0,
 		"status": _status.state if _status != null else PlayerStatus.State.FREE,
 		"contact": {"predicted": _contact.predicted, "slow_frames": _contact_slow_frames},
 	}
@@ -467,6 +474,16 @@ func _on_interaction_started(action_key: String, duration: float) -> void:
 func _on_interaction_finished(success: bool) -> void:
 	_interacting = false
 	interaction_finished.emit(success)
+
+
+## US-015: the synchronizer interval comes only from `PlayerTuning.sync_rate_hz`. An unset rate would make it send every frame (0),
+## so it falls back to the bound tuning file's value with an error instead.
+func _apply_sync_rate() -> void:
+	var interval: float = tuning.replication_interval()
+	if interval <= 0.0:
+		push_error("Player: sync_rate_hz atanmamış; %s değeri kullanılıyor" % TUNING_PATH)
+		interval = (load(TUNING_PATH) as PlayerTuning).replication_interval()
+	_sync.replication_interval = interval
 
 
 func _on_synchronized() -> void:

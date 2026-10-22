@@ -1,0 +1,17 @@
+{
+  "_doc": "sync_hard.json c2 botu (US-015): full_c2.json rotası (faz1_full) her adım +1.5 sn kaydırılmış - herkes katılıp akışlar oturana dek durur (katılma geçişi ölçülmez; o late_join_real/store_late_move'da), sonra aynı rota.",
+  "steps": [
+    {"t": 1.7, "move": [1, 0]},
+    {"t": 7.3, "move": [0, -1]},
+    {"t": 11.1, "move": [-1, 0]},
+    {"t": 12.97, "move": [0, 0]},
+    {"t": 13.3, "move": [0, 1]},
+    {"t": 14.0, "move": [0, 0]},
+    {"t": 14.3, "press": "interact"},
+    {"t": 14.9, "move": [0, 1]},
+    {"t": 16.7, "move": [-1, 0]},
+    {"t": 16.94, "move": [0, 0]},
+    {"t": 17.2, "move": [0, 1]},
+    {"t": 18.35, "move": [0, 0]}
+  ]
+}
