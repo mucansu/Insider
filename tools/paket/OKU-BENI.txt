@@ -9,6 +9,7 @@ Oturum günü (Discord sesli; oyunu oyna.bat ile aç, aynı adla)
 - Tuşlar: WASD yürü, Shift koş, Ctrl sız, E etkileşim (dokun/basılı tut), Q ikincil, fare bakış, Esc menü (Kontroller + Ayarlar orada). Amaç: parayı al, yakalanmadan minibüse dön. Gerisini oynarken keşfedersin.
 - Turlar arasında oyunu kapatma. Yeni tur için host "Bir daha" ya da "Başka bakkal"a basar; sen ekranda bekle.
 - Tuhaf gelen anda F8'e bas (donma, atlama, "haksız yakalandım", kapanmayan menü — ne olursa). Oyun durmaz; bir dosya düşer. Sonra sesli söyle: "F8 bastım, şu oldu".
+- Oyun açılınca 'Geçen oyun temiz kapanmadı.' yazıyorsa yanındaki Logu paketle'ye bas; o da bir sorun-*.zip düşürür.
 - Oyun çökerse ya da atılırsan: oyna.bat ile yeniden aç, adının sonuna 2 koy (anna2), aynı adrese Katıl. İş sürüyorsa ekibe ortadan katılırsın.
 - Görev yöneticisinden kapatma; her zaman Esc → Çık ile kapat (yoksa kayıt yazılmaz). oyna.bat'ın açtığı siyah pencereyi de kapatma.
 

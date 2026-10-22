@@ -17,6 +17,7 @@ Varsayımlar (koordinatör doğrular, §H): exe oturum boyunca **hiç kapanmaz**
 - Tuşlar: WASD yürü, Shift koş, Ctrl sız, E etkileşim (dokun/basılı tut), Q ikincil, fare bakış, Esc menü (Kontroller + Ayarlar orada). Amaç: parayı al, yakalanmadan minibüse dön. Gerisini oynarken keşfedersin.
 - **Turlar arasında oyunu kapatma.** Yeni tur için host "Bir daha" ya da "Başka bakkal"a basar; sen ekranda bekle.
 - **Tuhaf gelen anda F8'e bas** (donma, atlama, "haksız yakalandım", kapanmayan menü — ne olursa). Oyun durmaz; bir dosya düşer. Sonra sesli söyle: "F8 bastım, şu oldu".
+- Oyun açılınca 'Geçen oyun temiz kapanmadı.' yazıyorsa yanındaki **Logu paketle**'ye bas; o da bir `sorun-*.zip` düşürür.
 - Oyun çökerse ya da atılırsan: `oyna.bat` ile yeniden aç, adının sonuna 2 koy (`anna2`), aynı adrese Katıl. İş sürüyorsa ekibe ortadan katılırsın.
 - Görev yöneticisinden kapatma; her zaman Esc → Çık ile kapat (yoksa kayıt yazılmaz). oyna.bat'ın açtığı siyah pencereyi de kapatma.
 
@@ -35,6 +36,7 @@ Varsayımlar (koordinatör doğrular, §H): exe oturum boyunca **hiç kapanmaz**
 - Keys: WASD move, Shift sprint, Ctrl sneak, E interact (tap/hold), Q secondary, mouse to look, Esc menu (Controls + Settings are there). Goal: take the money, get back to the van without being caught. You'll discover the rest while playing.
 - **Don't close the game between rounds.** The host presses "Again" or "Another shop"; just wait on the screen.
 - **Press F8 the moment something feels wrong** (freeze, jump, "that catch was unfair", a menu that won't close — anything). The game keeps running; a file is saved. Then say out loud: "pressed F8, this happened".
+- If the main menu says 'The last game did not close cleanly.', click **Pack the log** next to it — it saves another `sorun-*.zip`.
 - If the game crashes or you get kicked: start it again with `oyna.bat`, add 2 to your name (`anna2`), Join the same address. If the job is running you join the crew mid-job.
 - Never kill the game from Task Manager; always Esc → Quit (otherwise the log isn't written). Don't close the black window oyna.bat opens either.
 
