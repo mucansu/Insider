@@ -269,13 +269,14 @@ func test_pause_menu_invite_gamepad_focus() -> void:
 	host.open()
 	var vp: Viewport = host.get_viewport()
 	var order: Array[String] = []
-	for i: int in 4:
+	for i: int in 5:
 		var down := InputEventJoypadButton.new()
 		down.button_index = JOY_BUTTON_DPAD_DOWN
 		down.pressed = true
 		vp.push_input(down)
 		order.append(str(vp.gui_get_focus_owner().name))
-	eq(order, ["LeaveButton", "AddressButton", "CopyButton", "ResumeButton"] as Array[String], "Devam → Ayrıl → davet → Devam")
+	eq(order, ["SettingsButton", "LeaveButton", "AddressButton", "CopyButton", "ResumeButton"] as Array[String],
+		"Devam → Ayarlar (US-025) → Ayrıl → davet → Devam")
 	var accept := InputEventJoypadButton.new()
 	accept.button_index = JOY_BUTTON_A
 	accept.pressed = true

@@ -10,7 +10,8 @@ const POP_SEC := 0.3
 const POP_SCALE := 1.3
 
 ## Reduced motion (GDD §14.1 rule 5): no pop on escalation, state shows instantly.
-var reduce_motion: bool = false
+var reduce_motion: bool = false:
+	get: return reduce_motion or GameSettings.reduced_motion()  # US-025 single source
 
 var game: Object = null
 var net: Object = null

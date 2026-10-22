@@ -346,13 +346,13 @@ func test_menu_vision_focus_order() -> void:
 	for i: int in 5:
 		viewport.push_input(_key(KEY_DOWN))
 		down.append(_focused())
-	eq(down, ["CopyButton", "HostPortEdit", "HostButton", "QuitButton", "NameEdit"] as Array[String], "aşağı ok")
+	eq(down, ["CopyButton", "HostPortEdit", "HostButton", "SettingsButton", "NameEdit"] as Array[String], "aşağı ok")
 	var tabs: Array[String] = []
-	for i: int in 10:
+	for i: int in 11:
 		viewport.push_input(_key(KEY_TAB))
 		tabs.append(_focused())
 	eq(tabs, ["CopyButton", "HostPortEdit", "VisionOption", "HostButton", "JoinAddressEdit", "PasteButton",
-		"AdvancedButton", "JoinButton", "QuitButton", "NameEdit"] as Array[String], "Tab halkası")
+		"AdvancedButton", "JoinButton", "SettingsButton", "QuitButton", "NameEdit"] as Array[String], "Tab halkası")
 	# Gamepad row: host port <-> vision <-> Advanced.
 	_menu_node("HostPortEdit").grab_focus()
 	var row: Array[String] = []

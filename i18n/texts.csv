@@ -253,3 +253,27 @@ HUD_HELD_NONE,Elinde: boş,Holding: nothing
 PRODUCT_NAME_BREAD,Ekmek,Bread
 PRODUCT_NAME_COLA,Kola,Cola
 PRODUCT_NAME_WATER,Damacana,Water jug
+MENU_SETTINGS_BUTTON,Ayarlar,Settings
+PAUSE_SETTINGS,Ayarlar,Settings
+SETTINGS_TITLE,Ayarlar,Settings
+SETTINGS_SECTION_AUDIO,Ses,Audio
+SETTINGS_SECTION_DISPLAY,Görüntü,Display
+SETTINGS_SECTION_ACCESS,Erişilebilirlik,Accessibility
+SETTINGS_BUS_MASTER,Ana ses,Master
+SETTINGS_BUS_MUSIC,Müzik,Music
+SETTINGS_BUS_SFX,Efektler,Effects
+SETTINGS_BUS_AMBIENCE,Ortam,Ambience
+SETTINGS_PERCENT,%d%%,%d%%
+SETTINGS_WINDOW_MODE,Pencere kipi,Window mode
+SETTINGS_WINDOWED,Pencere,Windowed
+SETTINGS_FULLSCREEN,Tam ekran,Fullscreen
+SETTINGS_VSYNC,Dikey eşitleme (VSync),VSync
+SETTINGS_MAX_FPS,FPS sınırı,FPS limit
+SETTINGS_FPS_VALUE,%d FPS,%d FPS
+SETTINGS_FPS_UNLIMITED,Sınırsız,Unlimited
+SETTINGS_REDUCE_MOTION,Hareket azaltma,Reduce motion
+SETTINGS_REDUCE_MOTION_NOTE,"Sarsıntı, sallanma ve büyüme efektleri kapanır; hiçbir bilgi kaybolmaz.","Shake, sway and growth effects off; no information is lost."
+SETTINGS_FONT_SCALE,Yazı boyutu,Text size
+SETTINGS_HINTS,İpuçları,Hints
+SETTINGS_BACK,Geri,Back
+SETTINGS_FONT_SCALE_NOTE,"Ana menü ve iş sonu kartı şimdilik sabit boyutta.","Main menu and the result card keep a fixed size for now."

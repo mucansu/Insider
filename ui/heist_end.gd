@@ -26,6 +26,8 @@ signal opened()
 
 ## Loss results: title in the alert colour.
 const LOSS_OUTCOMES: Array[StringName] = [&"caught_all", &"police"]
+## US-025: the result card fills 1280x720 at 100%; player font scale capped here until a layout pass (scroll/compact).
+const MAX_FONT_SCALE := 1.0
 ## Sound catalogue events (data/sfx_catalog.tres; IS-024).
 const STINGER_WIN := &"stinger_success"
 const STINGER_LOSS := &"stinger_caught"
@@ -93,7 +95,7 @@ var _map_choices: Array[Dictionary] = []
 
 
 func _ready() -> void:
-	ThemeTokens.apply(self)
+	ThemeTokens.apply(self, MAX_FONT_SCALE)
 	UiSfx.wire_buttons(self)
 	hide()
 	UiInput.block_gameplay_while_visible(self)

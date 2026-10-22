@@ -307,7 +307,7 @@ func test_keyboard_focus_order() -> void:
 	for i: int in 5:
 		_push(_key(KEY_DOWN))
 		down.append(_focused())
-	eq(down, ["CopyButton", "HostPortEdit", "HostButton", "QuitButton", "NameEdit"] as Array[String], "aşağı ok (sol sütun, sarar)")
+	eq(down, ["CopyButton", "HostPortEdit", "HostButton", "SettingsButton", "NameEdit"] as Array[String], "aşağı ok (sol sütun, sarar)")
 	# In a text field left/right arrows move the caret; horizontal moves between fields are on buttons, with Tab and gamepad.
 	_node("HostButton").grab_focus()
 	_push(_key(KEY_RIGHT))
@@ -319,11 +319,11 @@ func test_keyboard_focus_order() -> void:
 	_push(_key(KEY_UP))
 	eq(_focused(), "NameEdit")
 	var tabs: Array[String] = []
-	for i: int in 9:
+	for i: int in 10:
 		_push(_key(KEY_TAB))
 		tabs.append(_focused())
 	eq(tabs, ["CopyButton", "HostPortEdit", "HostButton", "JoinAddressEdit", "PasteButton", "AdvancedButton", "JoinButton",
-		"QuitButton", "NameEdit"] as Array[String], "Tab halkası")
+		"SettingsButton", "QuitButton", "NameEdit"] as Array[String], "Tab halkası")
 	_push(_key(KEY_TAB, true, true))
 	eq(_focused(), "QuitButton", "Shift+Tab geri")
 

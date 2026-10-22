@@ -41,8 +41,6 @@ const DUST_SEGMENTS := 8
 const BODY_BADGE_RADIUS := 1.6
 const HAT_BADGE_RADIUS := 1.8
 
-static var _reduced_motion: bool = false
-
 @export var tuning: PuppetTuning = null
 @export var look: PuppetLook = null
 
@@ -62,13 +60,13 @@ var _stats: Dictionary = {"commands": 0, "textures": 0, "triangles": 0}
 @onready var _markers: PuppetMarkers = $Markers
 
 
-## Reduced motion (settings API; UI wires it later): bob, lean and dust off, balloons stay.
+## Reduced motion: bob, lean and dust off, balloons stay. Single source is GameSettings (US-025); these forward to it (no save).
 static func set_reduced_motion(on: bool) -> void:
-	_reduced_motion = on
+	GameSettings.reduced_motion_override(on)
 
 
 static func is_reduced_motion() -> bool:
-	return _reduced_motion
+	return GameSettings.reduced_motion()
 
 
 ## Part frame (units; in body transform). A texture slot is drawn into this frame.
@@ -100,7 +98,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_rig.reduced_motion = _reduced_motion
+	_rig.reduced_motion = GameSettings.reduced_motion()
 	_rig.target_look = _look
 	_rig.update(delta, global_position, _velocity, _facing, _gait, _interacting)
 	_markers.update_state(_rig, _interacting, _accent)

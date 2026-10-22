@@ -111,6 +111,15 @@ const THEME_DIR := "res://ui/theme"
 const TONES_DIR := "res://ui/theme/tones"
 
 static var _tone: Tone = null
+## US-025: player font scale (GameSettings); 1.0 = the generated theme as is, otherwise a cached runtime copy with scaled font sizes.
+static var _font_scale: float = 1.0
+static var _scaled_cache: Dictionary = {}
+
+## Group of screen roots that got the theme through `apply` (re-themed when the font scale changes).
+const THEMED_GROUP := &"theme_roots"
+const FONT_CAP_META := &"font_scale_cap"
+## Theme types whose font size the player scale leaves alone (display title).
+const FONT_SCALE_EXEMPT: Array[StringName] = [&"TitleLabel", &"AlertTitleLabel"]
 
 
 ## Noir tone, from the constants above.
@@ -187,15 +196,60 @@ static func theme_path(tone_id: StringName) -> String:
 	return THEME_DIR.path_join("%s.tres" % tone_id)
 
 
-## Theme of the active tone; falls back to the noir theme if its file is missing.
-static func theme() -> Theme:
+## Theme of the active tone; falls back to the noir theme if its file is missing. Under a font scale other than 1 a scaled copy
+## (`max_font_scale` > 0 caps the scale).
+static func theme(max_font_scale: float = 0.0) -> Theme:
 	var path: String = theme_path(tone().id)
 	if not ResourceLoader.exists(path):
 		push_warning("ThemeTokens: tema yok (%s), noir kullanılıyor; build_themes.gd çalıştırılmalı" % path)
 		path = theme_path(DEFAULT_TONE_ID)
-	return load(path) as Theme
+	var base: Theme = load(path) as Theme
+	var scale: float = effective_font_scale(max_font_scale)
+	if is_equal_approx(scale, 1.0):
+		return base
+	var cache_key: String = "%s@%s" % [path, scale]
+	if not _scaled_cache.has(cache_key):
+		_scaled_cache[cache_key] = scaled_theme(base, scale)
+	return _scaled_cache[cache_key] as Theme
 
 
-## The screen root gets the active tone's theme through this call.
-static func apply(root: Control) -> void:
-	root.theme = theme()
+## Player font scale, capped by `max_font_scale` (0 = no cap).
+static func effective_font_scale(max_font_scale: float = 0.0) -> float:
+	return _font_scale if max_font_scale <= 0.0 else minf(_font_scale, max_font_scale)
+
+
+## Copy of `base` with the default and every type's font sizes multiplied by `scale` (rounded); the display title
+## (FONT_SCALE_EXEMPT, already 64 px) keeps its size.
+static func scaled_theme(base: Theme, scale: float) -> Theme:
+	var t: Theme = base.duplicate() as Theme
+	t.default_font_size = roundi(base.default_font_size * scale)
+	for type: StringName in base.get_font_size_type_list():
+		if type in FONT_SCALE_EXEMPT:
+			continue
+		for item: StringName in base.get_font_size_list(type):
+			t.set_font_size(item, type, roundi(base.get_font_size(item, type) * scale))
+	return t
+
+
+static func font_scale() -> float:
+	return _font_scale
+
+
+## Sets the font scale (US-025) and re-themes every screen root currently in the tree.
+static func set_font_scale(scale: float) -> void:
+	if is_equal_approx(scale, _font_scale):
+		return
+	_font_scale = scale
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for node: Node in tree.get_nodes_in_group(THEMED_GROUP):
+		(node as Control).theme = theme(float(node.get_meta(FONT_CAP_META, 0.0)))
+
+
+## The screen root gets the active tone's theme through this call. `max_font_scale` (> 0) caps the player font scale for a
+## dense screen (US-025: the main menu form at 720p); the cap is kept for later re-theming.
+static func apply(root: Control, max_font_scale: float = 0.0) -> void:
+	root.set_meta(FONT_CAP_META, max_font_scale)
+	root.theme = theme(max_font_scale)
+	root.add_to_group(THEMED_GROUP)

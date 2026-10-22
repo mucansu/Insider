@@ -29,7 +29,8 @@ const DOOR_GAP_DASH := 4.0
 
 @export var tuning: VisionTuning
 ## Reduced motion (GDD §14.1 rule 5): instant tone transition. Wired in US-011c (setting) / US-011b.
-var reduce_motion: bool = false
+var reduce_motion: bool = false:
+	get: return reduce_motion or GameSettings.reduced_motion()  # US-025 single source
 ## Facing direction (unit; cone direction in directional mode). Input comes from US-011b.
 var look_dir: Vector2 = Vector2.RIGHT
 ## Line of sight: func(from: Vector2, to: Vector2) -> bool, in grid (level) coordinates. Physics query if empty.

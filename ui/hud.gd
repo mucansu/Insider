@@ -41,6 +41,8 @@ const EVENT_NAME_FIELD := "name"
 ## and the host's reminder period (core PREP_REMINDER_S); tests/unit/test_heist_phase.gd checks they match.
 const PREP_PROMPT_KEY := "HUD_PREP_GATHERING"
 const PREP_REMINDER_S := 30.0
+## US-025: player font scale cap for the HUD (150% overlaps the top blocks at 1280x720; 125% fits).
+const MAX_FONT_SCALE := 1.25
 ## IS-114: action key of the start point's prompt (Game HEIST_START_KEY; same value, checked in test_ui_heist_start.gd).
 const START_ACTION_KEY := "INTERACT_HEIST_START"
 ## Action the prompt key name is taken from (S5).
@@ -113,7 +115,7 @@ var _prep_label: Label = null
 
 
 func _ready() -> void:
-	ThemeTokens.apply(_root)
+	ThemeTokens.apply(_root, MAX_FONT_SCALE)
 	game.connect(&"team_cash_changed", _on_team_cash_changed)
 	game.connect(&"players_changed", refresh_players)
 	game.connect(&"session_event", _on_session_event)
@@ -615,6 +617,8 @@ func _tick_prep_reminder() -> void:
 	if prep_s < 0.0 or prep_s < PREP_REMINDER_S * float(_prep_reminders + 1):
 		return
 	_prep_reminders += 1
+	if not GameSettings.hints_enabled():
+		return  # US-025: hints off (counter still advances: no burst when turned back on)
 	var action: String = tr(&"INTERACT_HEIST_START")
 	var hint: String = UiInput.action_hint(INTERACT_ACTION)
 	show_toast(tr(&"HUD_PREP_REMINDER") % (action if hint.is_empty() else tr(&"HUD_PROMPT") % [hint, action]))

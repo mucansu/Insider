@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 
 
 func is_motion_reduced() -> bool:
-	return reduce_motion or Puppet.is_reduced_motion()
+	return reduce_motion or GameSettings.reduced_motion()
 
 
 ## Fill alpha at `t` seconds (static base under reduced motion).
