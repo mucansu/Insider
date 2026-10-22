@@ -1,0 +1,10 @@
+{
+  "_doc": "US-031a heist_prep_van_count.json c2 botu: minibüse yürür (~6 sn), t=10'da batıya 1,5 sn çekilip bölge dışında durur (sayı bir azalır).",
+  "steps": [
+    {"t": 0.2, "move": [0, 1]},
+    {"t": 0.543, "move": [1, 0]},
+    {"t": 5.886, "move": [0, 0]},
+    {"t": 10.0, "move": [-1, 0]},
+    {"t": 11.5, "move": [0, 0]}
+  ]
+}

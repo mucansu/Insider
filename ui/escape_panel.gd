@@ -73,12 +73,13 @@ func advance(_delta: float) -> void:
 
 
 ## Row visibility: {"objective", "police", "count", "abort", "settle"} (bool). Settle and retreat are exclusive (retreat wins).
+## US-031a: no count row in job prep (the HUD prep line carries "at the van n/m"); the other rows are unchanged.
 static func lines(alert: int, timer_left: float, in_zone: int, free: int, abort_left: float = -1.0,
-		settle_left: float = -1.0) -> Dictionary:
+		settle_left: float = -1.0, in_prep: bool = false) -> Dictionary:
 	return {
 		"objective": alert >= OBJECTIVE_LEVEL,
 		"police": timer_left >= 0.0,
-		"count": in_zone > 0 and free > 0,
+		"count": in_zone > 0 and free > 0 and not in_prep,
 		"abort": abort_left >= 0.0,
 		"settle": settle_left >= 0.0 and abort_left < 0.0,
 	}
@@ -106,7 +107,8 @@ func refresh() -> void:
 	var free: int = int(status.get("free", 0))
 	var abort_left: float = float(game.call(&"abort_left")) if game.has_method(&"abort_left") else -1.0
 	var settle_left: float = float(game.call(&"escape_settle_left")) if game.has_method(&"escape_settle_left") else -1.0
-	var show: Dictionary = lines(int(game.call(&"alert_level")), left, in_zone, free, abort_left, settle_left)
+	var in_prep: bool = game.has_method(&"heist_prep_s") and float(game.call(&"heist_prep_s")) >= 0.0
+	var show: Dictionary = lines(int(game.call(&"alert_level")), left, in_zone, free, abort_left, settle_left, in_prep)
 	_objective.visible = show["objective"]
 	_rule.visible = show["objective"]
 	if _objective.visible:
