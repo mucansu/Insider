@@ -234,6 +234,21 @@ class FakeMapGame extends FakeVisionGame:
 		journal.add(["request_map_switch", level_path])
 		return switch_ok
 
+	## US-031b: with `defer_vision` (a level is loaded, job over) set_vision_mode only stores the pick for the next job, like Game.
+	var defer_vision: bool = false
+	var vision_next: int = -1
+
+	func set_vision_mode(mode: int) -> void:
+		journal.add(["set_vision_mode", mode])
+		if defer_vision:
+			vision_next = mode
+		else:
+			vision = mode
+
+	## US-031b: the mode the next job uses (pending pick, else the current mode).
+	func next_vision_mode() -> int:
+		return vision_next if vision_next >= 0 else vision
+
 
 ## S7 player signals (HUD contract); emitted only on the local player.
 class FakePlayer extends Node:

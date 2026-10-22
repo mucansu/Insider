@@ -287,3 +287,10 @@ MENU_TIP_HOST_LEFT,Host oyundan çıkmış ya da bağlantısı kopmuş olabilir;
 MENU_TIP_OTHER_PORT,Başka bir port dene (ör. 7778) ve arkadaşlarına da söyle.,Try another port (e.g. 7778) and tell your friends.
 MENU_TIP_CLOSE_OTHER,Açık kalmış başka bir oyun penceresi varsa kapat.,Close any other game window that is still open.
 MENU_TIP_RESTART_GAME,Sorun sürerse oyunu kapatıp yeniden aç.,"If it keeps happening, restart the game."
+EVENT_PLAYER_JOINED,{name} katıldı — iş sürüyor,{name} joined — the job is on
+EVENT_PLAYER_JOINED_SELF,İş sürüyor — ekibe katıldın,The job is on — you joined the crew
+EVENT_VISION_MODE_CHANGED,Görüş kipi değişti: {mode} — host seçti,Vision mode changed: {mode} — the host's pick
+END_VISION,Görüş: %s,Vision: %s
+END_VISION_HINT,Bir sonraki işte herkese uygulanır.,Applies to everyone from the next job.
+END_VISION_PENDING,Görüş: %s (sonraki işte),Vision: %s (next job)
+EVENT_VISION_MODE_CHANGED_DIRECTIONAL,Görüş kipi değişti: Yönlü — fare / sağ çubukla bakarsın (host seçti),Vision mode changed: Directional — aim with mouse / right stick (the host's pick)

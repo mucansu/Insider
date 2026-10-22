@@ -14,6 +14,9 @@ extends Control
 ## US-050 (KR-044): "Another shop" (host only, and only if Game has `map_list()` + `request_map_switch()`; S3 addendum) next to "Again":
 ## a drop-down of the other registry maps (the one after the current map first); picking one calls Game.request_map_switch() — every
 ## peer loads it in-session (prep), the score table survives (Net stays online).
+## US-031b (KR-048): "Vision: <mode>" (host only, and only if Game has `next_vision_mode()` + `set_vision_mode()`; S3 addendum):
+## each press switches to the other mode via Game.set_vision_mode(); Game applies it to everyone at the next level load ("Again" /
+## "Another shop"). The button shows the mode the next job will use (Game.next_vision_mode()).
 
 ## "Again" (host): request to restart the level; emitted after Game.request_restart() is called.
 signal retry_requested()
@@ -82,6 +85,7 @@ var _map_choices: Array[Dictionary] = []
 @onready var _note_row: HBoxContainer = %NoteRow
 @onready var _retry_button: Button = %RetryButton
 @onready var _map_button: MenuButton = %MapButton
+@onready var _vision_button: Button = %VisionButton
 @onready var _retry_hint: Label = %RetryHint
 @onready var _menu_button: Button = %MenuButton
 @onready var _scores_button: Button = %ScoresButton
@@ -100,6 +104,7 @@ func _ready() -> void:
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_map_button.get_popup().auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # items are already translated map names
 	_map_button.get_popup().id_pressed.connect(_on_map_picked)
+	_vision_button.pressed.connect(_on_vision_pressed)
 	_menu_button.pressed.connect(func() -> void: menu_requested.emit())
 	_scores_button.pressed.connect(func() -> void: show_scores(not scores_shown()))
 	_link_buttons()
@@ -116,7 +121,7 @@ func _exit_tree() -> void:
 ## Left/right ring over the visible buttons (Retry is hidden on clients); up/down stay put; Tab ring.
 func _link_buttons() -> void:
 	var ring: Array[Control] = []
-	for b: Button in [_retry_button, _map_button, _scores_button, _menu_button]:
+	for b: Button in [_retry_button, _map_button, _vision_button, _scores_button, _menu_button]:
 		if b.visible:
 			ring.append(b)
 	UiInput.tab_ring(ring)
@@ -166,6 +171,8 @@ func show_result(value: Dictionary) -> void:
 	_retry_button.visible = host and can_restart()
 	_fill_map_choices()
 	_map_button.visible = host and not _map_choices.is_empty()
+	_vision_button.visible = host and can_pick_vision()
+	_fill_vision_button()
 	_retry_hint.visible = not host
 	_link_buttons()
 	show()
@@ -232,6 +239,42 @@ func _on_map_picked(id: int) -> void:
 	if bool(game.call(&"request_map_switch", level_path)):
 		MainMenu.remembered_map = level_path
 		map_switch_requested.emit(level_path)
+
+
+# --- "Vision" (US-031b) ---
+
+## Whether the vision picker can be offered: Game has the S3 addendum in-session vision rule.
+func can_pick_vision() -> bool:
+	return game != null and game.has_method(&"next_vision_mode") and game.has_method(&"set_vision_mode")
+
+
+## The mode the next job uses (Game.next_vision_mode()); MainMenu.VISION_OMNI without the addendum.
+func next_vision() -> int:
+	return int(game.call(&"next_vision_mode")) if can_pick_vision() else MainMenu.VISION_OMNI
+
+
+## Mode after `mode` in MainMenu.VISION_KEYS order (wraps).
+static func vision_after(mode: int) -> int:
+	var modes: Array = MainMenu.VISION_KEYS.keys()
+	modes.sort()
+	return int(modes[(maxi(modes.find(mode), 0) + 1) % modes.size()])
+
+
+func _fill_vision_button() -> void:
+	var mode: int = next_vision()
+	var key: String = str(MainMenu.VISION_KEYS.get(mode, MainMenu.VISION_KEYS[MainMenu.VISION_OMNI]))
+	# Fable: the pending pick must be visible without the tooltip (gamepad): "(next job)" while it differs from the current mode.
+	var pending: bool = game != null and game.has_method(&"vision_mode") and mode != int(game.call(&"vision_mode"))
+	_vision_button.text = tr(&"END_VISION_PENDING" if pending else &"END_VISION") % tr(StringName(key))
+	_vision_button.tooltip_text = tr(&"END_VISION_HINT")
+
+
+## Press: only the host may pick (S3 addendum: set_vision_mode is host-only); the button is hidden on clients.
+func _on_vision_pressed() -> void:
+	if not (_is_host() and can_pick_vision()):
+		return
+	game.call(&"set_vision_mode", vision_after(next_vision()))
+	_fill_vision_button()
 
 
 # --- title ---

@@ -1,0 +1,9 @@
+{
+  "_doc": "vision_again.json host botu (US-031b). Hareket yok; yalnız Game test kancaları (otomasyon + host): t=1 'vision' peripheral iş sürerken -> yok sayılır (uyarı); t=3 'caught' all (iş biter: caught_all); t=5 'vision' peripheral = iş sonu 'Görüş' düğmesi (Game.set_vision_mode; bir sonraki yüklemeye saklanır); t=7 'restart' = 'Bir daha' (yükleme sınırında kip herkese uygulanır).",
+  "steps": [
+    {"t": 1.0, "heist": "vision", "data": {"mode": "peripheral"}},
+    {"t": 3.0, "heist": "caught", "data": {"all": true}},
+    {"t": 5.0, "heist": "vision", "data": {"mode": "peripheral"}},
+    {"t": 7.0, "heist": "restart"}
+  ]
+}

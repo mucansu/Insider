@@ -45,6 +45,8 @@ const DEFAULT_PLAYER_SCENE := "res://entities/player/player.tscn"
 ## 9: US-052 owner event kind `owner_recognize` ("You again?" balloon; old builds would drop it silently).
 ## 10: US-053 owner event kind `owner_noticed_prep` (prep recognition "?" balloon; old builds would drop it silently).
 ## 11: US-027 handshake carries the build identity ("build" in hello/reply) and a coded reject message ({"v", "reject", "build"}).
+##     + US-031b session event kinds `vision_mode_changed` / `player_joined` and the in-session vision mode RPC at the level-load
+##     boundary (an old build would keep its old mode and drop the notices silently).
 const PROTOCOL_VERSION := 11
 const AUTH_TIMEOUT_SEC := 10.0
 ## US-027 join failure codes (`last_join_error().code`): host protocol differs (either side noticed), host's level differs from the
@@ -374,6 +376,7 @@ func _end_session() -> void:
 	_events.clear()
 	_run = 0
 	_session_heat_ledger.reset()  # US-052
+	_vision_next = -1  # US-031b: a pending vision mode does not outlive the session
 	_set_team_cash(0)
 	_apply_alert(0, -1.0, true)
 	players_changed.emit()
@@ -415,11 +418,18 @@ func _try_start_pending_level() -> void:
 	_session_seed_new_job()  # IS-058b: before the level's NPCs read it
 	var marker_at: int = _events.size()
 	if not _load_level_local(level_path):
-		return
+		return  # US-031b: a pending vision mode stays pending (host and clients keep the same mode)
+	# US-031b: the host's pending mode is taken only once the load succeeded, before any player spawns (the host's fog is primed
+	# with it when its player spawns; clients get the mode RPC right after the load RPC, before the spawns).
+	var vision_changed: bool = _vision_take_next()
 	_run_started(marker_at, level_path)  # IS-102: placed before any event raised while the level loaded
 	if Net.is_online():
 		_rpc_load_level.rpc(level_path)
+		if vision_changed:
+			_rpc_vision_mode.rpc(vision_mode())  # US-031b: mode RPC -> players spawn (same order as the late-join path)
 		_heist_send_phase(0)  # US-049: right behind the load on the same reliable channel
+	if vision_changed:
+		raise_session_event(VISION_EVENT_CHANGED, {"mode": vision_mode()})
 	var ids: Array = _players.keys()
 	ids.sort()
 	for peer_id: int in ids:
@@ -459,6 +469,7 @@ func _host_admit_peer(peer_id: int) -> void:
 	if _level != null:
 		_spawn_player(peer_id)
 		_heist_replay_cover(peer_id)
+		_heist_announce_join(peer_id)  # US-031b: a mid-job joiner joins the crew (notice to all)
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
@@ -1660,6 +1671,7 @@ func _heist_finish(decision: StringName, views: Dictionary) -> void:
 	# (US-010: cash_after = before + payout − bail − purchases).
 	var cash_before: int = _team_cash - _heist.cash_grabbed() + _heist.purchases_paid
 	var result: Dictionary = _heist.build_result(decision, views, _players, bail_each, cash_before)
+	result[HEIST_RESULT_VISION] = str(VisionGrid.mode_name(vision_mode()))  # US-031b: test-3 A/B, per run in heist.history
 	# Team cash = before + payout − bail (KR-029: may go negative); raw cash that entered instantly from the vault changes.
 	var cash_delta: int = int(result["cash_after"]) - _team_cash
 	if cash_delta != 0:
@@ -1826,6 +1838,8 @@ func _heist_apply_hook(step: Dictionary) -> void:
 			request_heist_start()  # US-049: same path as the host's E on the start point
 		"map":
 			request_map_switch(str(data.get("level", "")))  # US-050: same path as the heist end "Another shop"
+		"vision":
+			set_vision_mode(VisionGrid.mode_from_name(StringName(str(data.get("mode", "")))))  # US-031b: heist end picker
 		_:
 			push_warning("Game: bilinmeyen soygun test adımı: %s" % str(step[HEIST_HOOK_KEY]))
 
@@ -1836,6 +1850,13 @@ func _heist_apply_hook(step: Dictionary) -> void:
 # - Vision mode (`vision_mode`, 0 peripheral 360° / 1 directional): a host game rule. Default data/vision_tuning.tres `default_mode`; `--vision-mode=` (Args, US-011d) overrides;
 #   the main menu (US-011c) sets it via `set_vision_mode` when hosting. Host only, before the level starts; replicated by reliable RPC (late joiners on accept, before their player spawns),
 #   same for everyone. `set_vision_mode` on a client is a no-op (warning).
+#   US-031b (KR-048, test-3 A/B without restarting the exe): with a level loaded the host may pick only while the job is neither in
+#   prep nor running (heist end screen); the pick is stored (`next_vision_mode`) and applied at the next level-load boundary
+#   (`_try_start_pending_level`: "Again", "Another shop"): session mode set once the host's load succeeded (a failed load keeps it
+#   pending), then `_rpc_load_level` ->
+#   `_rpc_vision_mode` -> phase -> player spawns (same "mode RPC before spawn" order as the late-join path, so every fog is built in
+#   the new mode), then session event `vision_mode_changed` {"mode"} (HUD: clients only). Dump `vision.next_mode`.
+#   Bot hook (automation + host): {"heist": "vision", "data": {"mode": "peripheral|directional"}} = set_vision_mode.
 # - Fog wiring: when the local player spawns (`local_player_changed`; incl. level change and late join) the level's fog is set up in this order: layer without observer (`attach_fog(null)`) →
 #   session mode + the local player's real `look_dir` → `follow(player)` (first compute). If the mode is replicated later, mode + look come first and memory is cleared and recomputed at once.
 #   Each physics step the fog gets the local player's `look_dir`. A leaving peer's exposure record and history are removed. No fog without a local player (menu, playerless test).
@@ -1849,8 +1870,13 @@ func _heist_apply_hook(step: Dictionary) -> void:
 
 signal player_exposure_changed(peer: int, level: int)
 
+## US-031b: session event raised when a pending vision mode took effect at a level load ({"mode": int}).
+const VISION_EVENT_CHANGED := &"vision_mode_changed"
+
 var _vision: VisionRules.Session = null
 var _vision_elapsed: float = 0.0
+## US-031b (host): vision mode chosen at the heist end for the next level load; -1 = none.
+var _vision_next: int = -1
 
 
 ## S3 addendum: vision mode (0 peripheral 360°, 1 directional; VisionGrid.Mode).
@@ -1858,16 +1884,31 @@ func vision_mode() -> int:
 	return _vision_session().mode()
 
 
-## S3 addendum: host only, before the level starts; replicated to clients. No-op on a client or while a level is loaded.
+## S3 addendum: host only; replicated to clients. Without a level: applies at once. US-031b: with a level whose job is not in
+## prep and not running (finished, or no job): stored for the next level load ("Again" / "Another shop"), see `next_vision_mode`.
+## No-op (warning) on a client, during prep / a running job, or for an invalid value.
 func set_vision_mode(mode: int) -> void:
 	if not _has_host_authority():
 		push_warning("Game.set_vision_mode: yalnız host çağırabilir")
 		return
-	if not _vision_session().set_mode(mode, true, _level != null):
-		push_warning("Game.set_vision_mode: kip yalnız seviye başlamadan ve geçerli değerle seçilir (%d)" % mode)
+	if _level != null:
+		if not _vision_valid_mode(mode) or heist_in_prep() or _heist_running():
+			push_warning("Game.set_vision_mode: kip yalnız iş sürmüyorken ve geçerli değerle seçilir (%d)" % mode)
+			return
+		_vision_next = mode  # applied at the next load boundary (_try_start_pending_level)
 		return
+	if not _vision_session().set_mode(mode, true, false):
+		push_warning("Game.set_vision_mode: geçersiz kip (%d)" % mode)
+		return
+	_vision_next = -1
 	if Net.is_online() and not multiplayer.get_peers().is_empty():
 		_rpc_vision_mode.rpc(mode)
+
+
+## S3 addendum (US-031b): the mode the next level load uses (the host's pending choice, else the current mode). A client reads the
+## current mode (the host decides; there is no client request path).
+func next_vision_mode() -> int:
+	return _vision_next if _vision_next >= 0 else vision_mode()
 
 
 ## S3 addendum: player exposure (0 hidden, 1 visible, 2 seen); the host writes, everyone reads.
@@ -1882,6 +1923,22 @@ func player_world_position(peer: int) -> Vector2:
 	if node == null or not node.is_inside_tree():
 		return Vector2.INF
 	return node.global_position
+
+
+static func _vision_valid_mode(mode: int) -> bool:
+	return mode >= 0 and mode < VisionGrid.MODE_NAMES.size()
+
+
+## Host, level-load boundary (US-031b): applies the pending mode to the session after the level loaded and before the players
+## spawn (the host's own fog is primed with it when its player spawns). True if the mode changed (the caller sends the RPC after the load RPC and raises
+## `vision_mode_changed`).
+func _vision_take_next() -> bool:
+	if _vision_next < 0:
+		return false
+	var want: int = _vision_next
+	_vision_next = -1
+	var was: int = vision_mode()
+	return _vision_session().set_mode(want, true, false) and want != was
 
 
 func _vision_session() -> VisionRules.Session:
@@ -2060,6 +2117,7 @@ func _vision_dump() -> Dictionary:
 		look = snappedf(rad_to_deg(float(me.call(&"look_angle"))), 0.1)
 	return {
 		"mode": str(stats.get("mode", VisionGrid.mode_name(_vision_session().mode()))),
+		"next_mode": str(VisionGrid.mode_name(next_vision_mode())),  # US-031b
 		"fog": fog != null,
 		"visible_tiles": int(stats.get("visible_tiles", 0)),
 		"peripheral_tiles": int(stats.get("peripheral_tiles", 0)),
@@ -2328,6 +2386,8 @@ const HEIST_EVENT_STARTED := &"heist_started"
 const HEIST_HOST_PEER := 1
 
 var _heist_phase: int = HeistRules.PHASE_PREP
+## Host (US-031b): the job was started by `request_heist_start` (announced with `heist_started`), not by automation's silent start.
+var _heist_announced: bool = false
 ## Seconds since this level loaded (physics clock while a job exists).
 var _heist_level_t: float = 0.0
 ## Level time of the start on this peer; -1 = not started.
@@ -2367,6 +2427,7 @@ func request_heist_start() -> bool:
 	if not heist_in_prep():
 		return false
 	_to_all(&"_rpc_heist_phase", [HeistRules.PHASE_ACTIVE])
+	_heist_announced = true
 	raise_session_event(HEIST_EVENT_STARTED, {"players": _players.size()})
 	return true
 
@@ -2381,6 +2442,7 @@ func _heist_prep_begin(level: Level) -> void:
 	_heist_phase = HeistRules.PHASE_PREP
 	_heist_started_at = -1.0
 	_heist_level_t = 0.0
+	_heist_announced = false
 	_heist_add_start_point(level)
 	if _has_host_authority() and _heist_auto_start():
 		_heist_apply_phase(HeistRules.PHASE_ACTIVE)
@@ -2557,3 +2619,26 @@ func _session_heat_record(result: Dictionary) -> void:
 		return
 	_session_heat_ledger.record(result)
 	_session_heat_ledger.stamp(result)
+
+
+# =====================================================================================================================
+# US-031b — late join rule (KR-048, Fable lobi-v0 AC3; S3 addendum). No waiting room and no spectator: the level is the lobby.
+# - Joining in prep: lands in prep (US-049 phase sync), no notice (unchanged).
+# - Joining while the job runs: joins the crew — spawns at its join slot's spawn point (`_spawn_player`), cover intact (only the
+#   already broken covers of others are replayed), in the job result's `players` like everyone in the roster (`left: false`; a leaver
+#   keeps its own `left: true` row, IS-099). The host raises session event `player_joined` {"peer"} right after the spawn (HUD:
+#   "X joined — job running" for the crew, a self variant for the joiner).
+# - Only for a job started by the host (`request_heist_start`, `heist_started`): automation's silent auto-start (US-049) raises no
+#   notice either, so existing scenario event histories stay unchanged.
+# =====================================================================================================================
+
+const HEIST_EVENT_JOINED := &"player_joined"
+## US-031b (test-3 vision A/B): the job result carries the vision mode the job was played in ("peripheral" | "directional"), so every
+## run in `heist.history` (dump, --log-on-exit log) and the result screen's source records it.
+const HEIST_RESULT_VISION := "vision_mode"
+
+
+## Host: a peer admitted while an announced job is running joins the crew; everyone is told.
+func _heist_announce_join(peer_id: int) -> void:
+	if Net.is_host() and _heist_running() and _heist_announced and _players.has(peer_id):
+		raise_session_event(HEIST_EVENT_JOINED, {"peer": peer_id})

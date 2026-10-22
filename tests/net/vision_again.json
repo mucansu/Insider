@@ -1,0 +1,34 @@
+{
+  "_doc": "US-031b AC1 (KR-048, lobi-v0 AC2): görüş kipi oturum içinde 'Bir daha' ile değişir. store_a (nüfus kapalı fikstür), host --vision-mode=directional ile açar; otomasyon işi hemen başlatır. c1 baştan katılır. Host t=1 iş sürerken peripheral ister -> yok sayılır; t=3 herkes yakalanır (iş sonu); t=5 peripheral seçer (yalnız bir sonraki yüklemeye saklanır); t=7 'Bir daha' (request_restart): kip yükleme sınırında uygulanır (kip RPC'si yükleme RPC'sinin ardından, oyuncular doğmadan önce), herkese vision_mode_changed {mode: 0} olayı. c2 yeniden yüklemeden sonra geç katılır ve yeni kipi kabulde alır. Beklentiler: üç peer'da vision.mode peripheral ve aynı, sis bağlı; host ve c1'de son olay vision_mode_changed (mode 0), c2'de yok; iş geçmişinde önceki iş (caught_all). Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/store_a_nopop.tscn",
+  "player_scene": "res://entities/player/player.tscn",
+  "clients": 2,
+  "duration": 16,
+  "start_delay": {"c2": 11.0},
+  "args": {"host": ["--vision-mode=directional"]},
+  "bots": {
+    "host": "res://tests/net/bots/vision_again_host.json"
+  },
+  "expect": [
+    {"eq": ["*.level", "res://tests/fixtures/store_a_nopop.tscn"]},
+    {"len": ["*.player_nodes", 3]},
+    {"all_equal": "player_nodes"},
+    {"eq": ["*.vision.mode", "peripheral"]},
+    {"all_equal": "vision.mode"},
+    {"eq": ["*.vision.next_mode", "peripheral"]},
+    {"eq": ["*.vision.fog", true]},
+    {"ne": ["*.vision.visible_tiles", 0]},
+    {"eq": ["host.events.-1.kind", "vision_mode_changed"]},
+    {"eq": ["host.events.-1.data.mode", 0]},
+    {"eq": ["host.events.-2.kind", "level_started"]},
+    {"eq": ["host.events.-2.data.run", 2]},
+    {"eq": ["c1.events.-1.kind", "vision_mode_changed"]},
+    {"eq": ["c1.events.-1.data.mode", 0]},
+    {"len": ["c2.events", 0]},
+    {"len": ["host.heist.history", 1]},
+    {"eq": ["host.heist.history.0.outcome", "caught_all"]},
+    {"eq": ["host.heist.history.0.vision_mode", "directional"]},
+    {"eq": ["c1.heist.history.0.vision_mode", "directional"]},
+    {"same": ["host.heist.history", "c1.heist.history"]}
+  ]
+}
