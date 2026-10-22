@@ -164,7 +164,7 @@ func test_menu_focus_passes_map_row() -> void:
 	eq(_focused(), "JoinButton")
 	(menu.get_node("%MapOption") as Control).grab_focus()
 	_push_key(KEY_DOWN)
-	eq(_focused(), "QuitButton")
+	eq(_focused(), "SettingsButton")
 	(menu.get_node("%HostPortEdit") as Control).grab_focus()
 	var tabs: Array[String] = []
 	for i: int in 3:

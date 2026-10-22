@@ -25,7 +25,8 @@ const SFX_HIGH := &"alert_high"
 ## Venue tier; `bind` reads Game.venue_tier() (S3 addendum), else DEFAULT_TIER.
 var tier: int = DEFAULT_TIER
 ## Reduced motion (GDD §14.1 rule 5): no pop on tier change, state shows instantly.
-var reduce_motion: bool = false
+var reduce_motion: bool = false:
+	get: return reduce_motion or GameSettings.reduced_motion()  # US-025 single source
 ## false: the ladder hides the police timer (US-038: the HUD escape panel shows it large).
 var show_timer: bool = true
 ## Missing-text-key notification (HUD binds; tests catch it); push_warning if unhandled.

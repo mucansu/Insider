@@ -67,7 +67,7 @@ func age() -> float:
 
 
 func current_radius() -> float:
-	return ring_radius(_age, radius, reduced_motion)
+	return ring_radius(_age, radius, reduced_motion or GameSettings.reduced_motion())
 
 
 ## Draw radius at `age` s: MIN_RADIUS -> max(radius, MIN_RADIUS), decelerating; constant under reduced motion.

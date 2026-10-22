@@ -407,6 +407,8 @@ func test_escape_and_start_toggle_pause_menu() -> void:
 	down.button_index = JOY_BUTTON_DPAD_DOWN
 	down.pressed = true
 	viewport.push_input(down)
+	eq(str(viewport.gui_get_focus_owner().name), "SettingsButton", "gamepad ile Ayarlar'a iner (US-025)")
+	viewport.push_input(down)
 	eq(str(viewport.gui_get_focus_owner().name), "ControlsButton", "gamepad ile Kontroller'e iner (US-031a)")
 	viewport.push_input(down)
 	eq(str(viewport.gui_get_focus_owner().name), "LeaveButton", "gamepad ile Ayrıl'a iner")

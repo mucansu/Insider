@@ -123,7 +123,7 @@ func _update_carry(delta: float) -> void:
 	if puppet == null or puppet.rig() == null:
 		_carry.reset()
 		return
-	var reduced: bool = Puppet.is_reduced_motion()
+	var reduced: bool = GameSettings.reduced_motion()
 	var hands: PackedVector2Array = puppet.hand_points(reduced)
 	if hands.size() < 2:
 		_carry.reset()

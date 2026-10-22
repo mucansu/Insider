@@ -22,6 +22,8 @@ extends Node
 ##   Dump: "screenshots": [{"at": SEC, "file": path, "ok": bool, "size": [w, h], "skipped": reason}].
 ## - At startup the viewport clear colour is set to the active tone's BG (IS-027).
 ## - Render measurement (IS-067; `--perf`, `--perf-seconds=N`): PerfProbe (perf_probe.gd), "render" section in the dump.
+## - Player settings (US-025): `user://settings.cfg` is loaded and applied at startup (GameSettings) unless automated or run by a tool main
+##   loop (unit test runner): automation/tests stay deterministic. `--window-size` keeps display settings (window mode/VSync) off.
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
 const READY_MARKER := "INSIDERS_READY"
@@ -47,12 +49,22 @@ var _screenshots: Array[Dictionary] = []
 func _ready() -> void:
 	apply_clear_color()
 	apply_low_gfx(Args.low_gfx)  # IS-075
+	# US-025: saved settings after the flag (a stored "low graphics" value wins over --low-gfx).
+	if user_settings_allowed(Args.is_automated(), get_tree().get_script() != null):
+		GameSettings.display_enabled = Args.window_size == Vector2i.ZERO
+		GameSettings.load_and_apply()
 	_start.call_deferred()
 
 
 ## Viewport clear colour = active tone's BG (IS-027, KR-005): dark outside the map instead of default grey (#4d4d4d).
 static func apply_clear_color() -> void:
 	RenderingServer.set_default_clear_color(ThemeTokens.tone().bg_color)
+
+
+## Whether the player's saved settings are applied: not under automation (--dump/--quit-after) and not under a scripted main loop
+## (tests/run_tests.gd extends SceneTree).
+static func user_settings_allowed(automated: bool, tool_main_loop: bool) -> bool:
+	return not automated and not tool_main_loop
 
 
 ## IS-075: `--low-gfx` picks the lite vision-fog shader (FogLayer.set_lite is the single source; the settings may switch it

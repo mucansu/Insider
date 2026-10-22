@@ -267,6 +267,8 @@ class FakePlayer extends Node:
 
 ## Settings file for screen tests (US-026): the player's real user://connect.cfg is neither read nor written.
 const TEST_SETTINGS_PATH := "user://test_ui_connect.cfg"
+## Player settings file for screen tests (US-025).
+const TEST_GAME_SETTINGS_PATH := "user://test_game_settings.cfg"
 
 
 ## Builds the Net and Game fakes with a shared log and registers them to be freed at test end.
@@ -279,6 +281,7 @@ static func make_pair(test: TestCase, vision: bool = false, fresh_settings: bool
 	else:
 		ConnectInfo.settings_path = TEST_SETTINGS_PATH
 	SessionScores.reset_shared()  # US-051: every UI test starts with an empty session score table
+	GameSettings.file_path = TEST_GAME_SETTINGS_PATH  # US-025: a settings screen never writes the player's user://settings.cfg
 	var journal := CallLog.new()
 	var net: FakeNet = test.autofree(FakeNet.new()) as FakeNet
 	var game: FakeGame = null

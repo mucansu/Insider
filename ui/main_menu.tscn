@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cc4adbdgqjrag" path="res://ui/main_menu.gd" id="1_menu"]
 [ext_resource type="Theme" uid="uid://c4jmsv73wdge0" path="res://ui/theme/noir.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/invite_panel.tscn" id="3_invite"]
+[ext_resource type="PackedScene" path="res://ui/settings_menu.tscn" id="4_settings"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -273,11 +274,20 @@ layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "MENU_JOIN_BUTTON"
 
-[node name="QuitButton" type="Button" parent="Center/Column/Form"]
+[node name="BottomRow" type="HBoxContainer" parent="Center/Column/Form"]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="SettingsButton" type="Button" parent="Center/Column/Form/BottomRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
-size_flags_horizontal = 4
+text = "MENU_SETTINGS_BUTTON"
+
+[node name="QuitButton" type="Button" parent="Center/Column/Form/BottomRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
 text = "MENU_QUIT_BUTTON"
 
 [node name="Connecting" type="VBoxContainer" parent="Center/Column"]
@@ -317,3 +327,8 @@ grow_horizontal = 0
 grow_vertical = 0
 theme_type_variation = &"MutedLabel"
 horizontal_alignment = 2
+
+[node name="Settings" parent="." instance=ExtResource("4_settings")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

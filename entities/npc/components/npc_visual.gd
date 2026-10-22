@@ -95,7 +95,7 @@ func _physics_process(delta: float) -> void:
 		full = bool(fog.call(&"can_see", at))
 		if not full and bool(fog.call(&"is_peripheral_at", at)):
 			peripheral = bool(fog.call(&"line_clear", FogView.observer_of(fog).global_position, at))
-	_gate.reduce_motion = Puppet.is_reduced_motion()
+	_gate.reduce_motion = GameSettings.reduced_motion()
 	_gate.step(full, peripheral, at, delta)
 	if role == Role.CUSTOMER or role == Role.PASSERBY:
 		modulate.a = OVERLAP_ALPHA if _overlaps_player(at) else 1.0
@@ -128,7 +128,7 @@ func _lean(at: Vector2, delta: float) -> void:
 			if player != null and player.global_position.distance_to(at) < best:
 				best = player.global_position.distance_to(at)
 				target = ContactRules.lean_offset(_contact_params, at, player.global_position)
-	if Puppet.is_reduced_motion():
+	if GameSettings.reduced_motion():
 		position = target
 	else:
 		position = position.lerp(target, 1.0 - exp(-LEAN_RATE * delta))

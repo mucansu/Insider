@@ -9,6 +9,7 @@ extends Control
 ## picked map. A `--level=` argument wins (picker disabled, shows it). The last pick is remembered for this process only (`remembered_map`).
 ## US-027: every error = reason (<= 2 lines) + up to 3 "what you can do" items (ERROR_TIPS); a failed join shows the handshake reason
 ## from `Game.last_join_error()` (version mismatch names both builds); the build identity (`Game.build_id()`) sits bottom right.
+## US-025: "Settings" (left of Quit, bottom row) opens the shared settings screen (SettingsMenu overlay); closing returns focus to the button.
 
 const SCENE_PATH := "res://ui/main_menu.tscn"
 const DEFAULT_PORT := ConnectInfo.DEFAULT_PORT
@@ -17,6 +18,9 @@ const MAX_PORT := ConnectInfo.MAX_PORT
 const MAX_NAME_LENGTH := 16
 ## Longest wait (s) for level_loaded after start_level on the host; then the session is closed.
 const START_TIMEOUT_SEC := 10.0
+## US-025: the dense two-card form (invite list + error line) fills 1280x720 at 100%, so the player font scale is capped here
+## (form re-layout/scroll is a follow-up); the settings overlay itself scales fully.
+const MAX_FONT_SCALE := 1.0
 ## Vision modes (S3 addendum `Game.vision_mode()` values): 0 ambient 360 deg, 1 directional.
 const VISION_OMNI := 0
 const VISION_DIRECTIONAL := 1
@@ -85,6 +89,8 @@ var _starting_elapsed: float = 0.0
 @onready var _host_invite: InvitePanel = %HostInvite
 @onready var _join_button: Button = %JoinButton
 @onready var _quit_button: Button = %QuitButton
+@onready var _settings_button: Button = %SettingsButton
+@onready var _settings: SettingsMenu = %Settings
 @onready var _cancel_button: Button = %CancelButton
 @onready var _connecting_label: Label = %ConnectingLabel
 @onready var _error_panel: Control = %ErrorPanel
@@ -101,7 +107,7 @@ static func open(tree: SceneTree, error_key: StringName = &"") -> void:
 
 
 func _ready() -> void:
-	ThemeTokens.apply(self)
+	ThemeTokens.apply(self, MAX_FONT_SCALE)
 	UiSfx.wire_buttons(self)
 	_name_edit.max_length = MAX_NAME_LENGTH
 	_host_port_edit.text = str(DEFAULT_PORT)
@@ -109,6 +115,8 @@ func _ready() -> void:
 	_host_button.pressed.connect(_on_host_pressed)
 	_join_button.pressed.connect(_on_join_pressed)
 	_quit_button.pressed.connect(_on_quit_pressed)
+	_settings_button.pressed.connect(_settings.open)
+	_settings.closed.connect(_settings_button.grab_focus)
 	_cancel_button.pressed.connect(_on_cancel_pressed)
 	_name_edit.text_submitted.connect(func(_t: String) -> void: _host_port_edit.grab_focus())
 	_host_port_edit.text_submitted.connect(func(_t: String) -> void: _on_host_pressed())
@@ -489,11 +497,11 @@ func _setup_focus() -> void:
 	var port_row_end: Control = _vision_option if vision else _host_port_edit
 	var left: Array[Control] = [_name_edit]
 	left.append_array(invite)
-	left.append_array([_host_port_edit, _host_button, _quit_button] as Array[Control])
+	left.append_array([_host_port_edit, _host_button, _settings_button] as Array[Control])
 	var right: Array[Control] = [_join_address_edit, _advanced_button]
 	if _advanced_grid.visible:
 		right.append(_join_port_edit)
-	right.append(_join_button)
+	right.append_array([_join_button, _quit_button] as Array[Control])
 	var ring: Array[Control] = [_name_edit]
 	ring.append_array(invite)
 	ring.append(_host_port_edit)
@@ -504,12 +512,15 @@ func _setup_focus() -> void:
 	ring.append_array([_host_button, _join_address_edit, _paste_button, _advanced_button] as Array[Control])
 	if _advanced_grid.visible:
 		ring.append(_join_port_edit)
-	ring.append_array([_join_button, _quit_button] as Array[Control])
+	ring.append_array([_join_button, _settings_button, _quit_button] as Array[Control])
 	UiInput.tab_ring(ring)
 	UiInput.vertical(left)
 	UiInput.vertical(right, false)
 	UiInput.link(_join_address_edit, SIDE_TOP, _name_edit)
-	UiInput.link(_join_button, SIDE_BOTTOM, _quit_button)
+	# Bottom row (US-025): Settings (left column end) <-> Quit (right column end); down from Quit wraps to the name like the left column.
+	UiInput.link(_settings_button, SIDE_RIGHT, _quit_button)
+	UiInput.link(_quit_button, SIDE_LEFT, _settings_button)
+	UiInput.link(_quit_button, SIDE_BOTTOM, _name_edit)
 	for c: Control in invite:
 		UiInput.link(c, SIDE_RIGHT, _join_address_edit)
 	UiInput.link(_join_address_edit, SIDE_LEFT, invite_last)
@@ -533,7 +544,7 @@ func _setup_focus() -> void:
 		UiInput.link(_map_option, SIDE_RIGHT, _host_button)
 		UiInput.link(_map_option, SIDE_LEFT, _map_option)
 		UiInput.link(_map_option, SIDE_TOP, _host_port_edit)
-		UiInput.link(_map_option, SIDE_BOTTOM, _quit_button)
+		UiInput.link(_map_option, SIDE_BOTTOM, _settings_button)
 	UiInput.link(_host_button, SIDE_RIGHT, _join_button)
 	UiInput.link(_join_button, SIDE_LEFT, _host_button)
 	UiInput.vertical([_cancel_button])
