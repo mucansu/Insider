@@ -11,6 +11,11 @@ Yalnız koordinatör yazar. Bekleyen KR'ler kullanıcıya faz plan mesajında to
 | KR-014 | Steamworks hesabı ve 100 $ uygulama ücreti | Faz 5'te, MVP keyif verdiğinde [öneri] / daha erken | Faz 5 | Hayır (para) |
 
 ## Verilen
+### KR-050 — Hızlı dal: görünen içerik önce, ağır doğrulama sonra (2026-12-02, kullanıcı)
+- Kullanıcı: "testler inanılmaz uzun sürüyor; ayrı bir branch'te daha hızlı kodla, hatalar çıkabilir sonra düzeltiriz; yeni harita, yeni efekt, yeni oynanış mekaniği göremiyorum." KR-028/KR-049'un denetci + her adımda Fable + kilitli ağ testi düzeni bu dalda askıda.
+- Dal `hizli` (worktree `.claude/worktrees/hizli`, faz2-int f6c2d72 + IS-057). Kalem doğrulaması: import + kalemin kendi birim testi + ekran görüntüsü; birleşince bir kez `ci_local.sh import unit`. net_smoke, denetci, tam CI yok; ağ/yetki denetimi içerik oturduktan sonra toplu yapılır (dev'e birleşmeden önce).
+- İlk dalga (görünen içerik): US-054 gece benzinliği haritası, US-055 güvenlik kamerası + sahte kamera + DVR, US-056 şişe fırlatma, US-057 gece kipi + ışık + yağmur + uyarı efektleri + "Bakkal (gece)". İşaretçi sözleşmesi: Night, Lamp*, Glow*, Camera*, CameraFake*, Dvr, Bottle*.
+
 ### KR-049 — Test-3 öncesi paralel dalga (2026-10-22, kullanıcı; Fable IS-018 dalga gözden geçirmesi)
 - Kullanıcı bu oturum için ajan sayısını en yükseğe çıkardı ve her adımın Fable'dan geçmesini istedi (oturumluk). Fable onayıyla test-3 öncesine çekilenler: US-015 (30 Hz; tampon 100 ms kalır, NPC 15 Hz), IS-075 (sis lite + `--low-gfx`; varsayılan test-3 dökümüyle), IS-043 (US-027 sonrası; "Sorun bildir (F8)" duraklat ilk satırı, F8 her ekranda), IS-057 (US-015 sonrası), US-023a (tutulma/kurtarma okunurluğu alt kümesi). IS-040 ve IS-064 test-3 paketi kesildikten sonra.
 - IS-057: GDD §12 sabit 0,2 sn pay → oyuncu başına `max(0,2; ölçülen bayatlık + 0,05)`, tavan 0,35 sn; ölü hesap yalnız yakalamada, ≤ 0,2 sn ileri, duvarda net_position'a düşer; sayılar `tres`'te.
