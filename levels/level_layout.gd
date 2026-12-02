@@ -13,13 +13,16 @@ extends Node2D
 ##   .  interior floor (sales area)                            :  back-room floor
 ##   ,  pavement / alley                                       _  street
 ##   S  shelf (collides, obstacle)                             T  counter (collides; low obstacle: sight passes, IS-098)
+##   ^  petrol pump island (collides, blocks sight; US-054)    ~  parked car (collides, blocks sight)
+##   *  dumpster (collides, blocks sight)                       `  asphalt (forecourt)   |  asphalt with a parking-stall line
+##   -  canopy shade over asphalt (walkable, visual only)
 ##   I  drinks cooler (collides, blocks sight; US-033)         G  crate stack (collides, blocks sight; US-033)
 
 const TILE := 32
 ## Inset of shelf and counter shapes from the tile edge (px); drawing and collision use the same inset.
 const FURNITURE_INSET := 2.0
 
-enum Kind { BOUND, WALL, WINDOW, DOOR, FLOOR, BACKROOM, SIDEWALK, STREET, SHELF, COUNTER, COOLER, CRATE }
+enum Kind { BOUND, WALL, WINDOW, DOOR, FLOOR, BACKROOM, SIDEWALK, STREET, SHELF, COUNTER, COOLER, CRATE, PUMP, CAR, DUMPSTER, ASPHALT, STALL, CANOPY }
 
 const LEGEND := {
 	"%": Kind.BOUND,
@@ -34,6 +37,12 @@ const LEGEND := {
 	"T": Kind.COUNTER,
 	"I": Kind.COOLER,
 	"G": Kind.CRATE,
+	"^": Kind.PUMP,
+	"~": Kind.CAR,
+	"*": Kind.DUMPSTER,
+	"`": Kind.ASPHALT,
+	"|": Kind.STALL,
+	"-": Kind.CANOPY,
 }
 
 ## Colliding types and the shape-name prefix under `Walls` (Window*: lets the Phase 2 vision system tell glass apart).
@@ -46,12 +55,15 @@ const SOLID_PREFIX := {
 	Kind.COUNTER: "Counter",
 	Kind.COOLER: "Cooler",
 	Kind.CRATE: "Crate",
+	Kind.PUMP: "Pump",
+	Kind.CAR: "Car",
+	Kind.DUMPSTER: "Dumpster",
 }
 
 ## Sight classes (US-011a; `Level.vision_cells` -> VisionGrid.Cell). Solid: always blocks sight, no ray cast, visible only by adjacency (structure).
 ## Portal: a physics query decides (glass and the low-obstacle counter let sight through - IS-098; a closed door blocks). Other types are open.
 ## A new sight-blocking type is added to SIGHT_SOLID with one line (US-033: cooler, crate).
-const SIGHT_SOLID: Array[Kind] = [Kind.BOUND, Kind.WALL, Kind.SHELF, Kind.COOLER, Kind.CRATE]
+const SIGHT_SOLID: Array[Kind] = [Kind.BOUND, Kind.WALL, Kind.SHELF, Kind.COOLER, Kind.CRATE, Kind.PUMP, Kind.CAR, Kind.DUMPSTER]
 const SIGHT_PORTAL: Array[Kind] = [Kind.WINDOW, Kind.DOOR, Kind.COUNTER]
 
 # Line widths and spacings (colours come from the tone: ThemeTokens.tone()).
@@ -64,7 +76,7 @@ const HATCH_WIDTH := 2.0
 const COOLER_GLASS := 5.0     # glass door on the cooler's floor-facing side (px)
 const CRATE_LID := 6.0        # top crate edge inset (px; stack look)
 ## Item types (inset shape; draw order).
-const FURNITURE: Array[Kind] = [Kind.SHELF, Kind.COUNTER, Kind.COOLER, Kind.CRATE]
+const FURNITURE: Array[Kind] = [Kind.SHELF, Kind.COUNTER, Kind.COOLER, Kind.CRATE, Kind.PUMP, Kind.CAR, Kind.DUMPSTER]
 
 @export var rows: PackedStringArray = PackedStringArray():
 	set(value):
@@ -141,6 +153,17 @@ static func shape_rect(kind: Kind, cells: Rect2i) -> Rect2:
 	return rect.grow(-FURNITURE_INSET) if is_furniture(kind) else rect
 
 
+## Asphalt tint: street colour lifted towards the pavement (forecourt reads apart from the street).
+static func _asphalt_tint() -> Color:
+	return color_of(Kind.STREET).lerp(color_of(Kind.SIDEWALK), 0.45)
+
+
+static func _alpha(c: Color, a: float) -> Color:
+	var out: Color = c
+	out.a = a
+	return out
+
+
 ## Floor/fill colour of the type (from the active tone's level palette).
 static func color_of(kind: Kind) -> Color:
 	var tone: Tone = ThemeTokens.tone()
@@ -165,6 +188,14 @@ static func color_of(kind: Kind) -> Color:
 			return tone.level_counter_color
 		Kind.COOLER:
 			return tone.level_shelf_color
+		Kind.PUMP:
+			return tone.level_counter_color
+		Kind.CAR:
+			return tone.level_shelf_color
+		Kind.DUMPSTER:
+			return tone.level_shelf_color
+		Kind.ASPHALT, Kind.STALL, Kind.CANOPY:
+			return tone.level_street_color
 	return tone.bg_color
 
 
@@ -186,6 +217,14 @@ static func edge_color(kind: Kind) -> Color:
 			return tone.level_glass_color  # glass door: lighter than the shelf edge, cooler reads apart from shelf
 		Kind.SIDEWALK:
 			return tone.wall_color  # kerb
+		Kind.PUMP:
+			return tone.level_counter_edge_color
+		Kind.CAR:
+			return tone.level_wall_edge_color
+		Kind.DUMPSTER:
+			return tone.level_shelf_edge_color
+		Kind.STALL, Kind.CANOPY:
+			return tone.level_wall_edge_color
 	return color_of(kind)
 
 
@@ -198,6 +237,9 @@ func _draw() -> void:
 			_draw_cell_rects(Vector2i(x, y))
 	for kind: Kind in FURNITURE:
 		for cells: Rect2i in merged_rects(kind):
+			if kind == Kind.PUMP:
+				draw_rect(Rect2(Vector2(cells.position) * TILE, Vector2(cells.size) * TILE), color_of(Kind.SIDEWALK).lightened(0.12))
+				continue
 			draw_rect(shape_rect(kind, cells), color_of(kind))
 			if kind == Kind.COOLER:
 				draw_rect(_cooler_glass(shape_rect(kind, cells), cells), edge_color(kind))
@@ -208,12 +250,19 @@ func _draw() -> void:
 	for kind: Kind in FURNITURE:
 		for cells: Rect2i in merged_rects(kind):
 			_draw_furniture_lines(kind, cells)
+	for cells: Rect2i in merged_rects(Kind.CANOPY):
+		var roof := Rect2(Vector2(cells.position) * TILE, Vector2(cells.size) * TILE)
+		draw_rect(roof, _alpha(edge_color(Kind.CANOPY), 0.10))
+		draw_rect(roof.grow(-3.0), _alpha(edge_color(Kind.CANOPY), 0.35), false, 1.0)
 
 
 func _draw_cell_rects(cell: Vector2i) -> void:
 	var kind: Kind = kind_at(cell)
 	var rect := Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE))
-	draw_rect(rect, color_of(_ground_kind(cell, kind)))
+	var ground: Kind = _ground_kind(cell, kind)
+	draw_rect(rect, _asphalt_tint() if ground == Kind.ASPHALT or ground == Kind.STALL or ground == Kind.CANOPY else color_of(ground))
+	if kind == Kind.STALL:
+		draw_rect(Rect2(rect.position, Vector2(2.0, TILE)), _alpha(edge_color(Kind.STALL), 0.55))
 	if kind == Kind.WINDOW:
 		var glass: Rect2
 		if _horizontal_wall(cell):
@@ -311,6 +360,46 @@ func _draw_furniture_lines(kind: Kind, cells: Rect2i) -> void:
 			while y < rect.end.y - 1.0:
 				draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), edge, 1.0)
 				y += SHELF_BAY
+	elif kind == Kind.PUMP:
+		for y: int in cells.size.y:
+			for x: int in cells.size.x:
+				var tile := Rect2(Vector2(cells.position + Vector2i(x, y)) * TILE, Vector2(TILE, TILE))
+				var body: Rect2 = tile.grow(-8.0)
+				draw_rect(body, color_of(kind).lerp(edge_color(kind), 0.35))
+				draw_rect(body, edge_color(kind), false, 1.0)
+				draw_rect(Rect2(body.position + Vector2(2, 2), Vector2(body.size.x - 4.0, body.size.y * 0.35)), edge_color(Kind.WINDOW))
+				draw_arc(body.position + Vector2(body.size.x, body.size.y * 0.7), 4.0, -PI / 2.0, PI / 2.0, 8, edge_color(kind), 1.0)
+		draw_rect(Rect2(Vector2(cells.position) * TILE, Vector2(cells.size) * TILE), color_of(Kind.SIDEWALK), false, 2.0)
+	elif kind == Kind.CAR:
+		draw_rect(rect, color_of(kind).lerp(color_of(Kind.WALL), 0.6))
+		var horizontal: bool = rect.size.x >= rect.size.y
+		var front_sign: float = 1.0 if (cells.position.x + cells.position.y) % 2 == 1 else -1.0  # odd: faces east/south, lights on
+		var lit: bool = (cells.position.x + cells.position.y) % 2 == 1
+		var c: Vector2 = rect.get_center()
+		var long_len: float = maxf(rect.size.x, rect.size.y)
+		var short_len: float = minf(rect.size.x, rect.size.y)
+		var glass: Color = edge_color(Kind.WINDOW).darkened(0.45)
+		var axis: Vector2 = Vector2.RIGHT if horizontal else Vector2.DOWN
+		var perp: Vector2 = Vector2(axis.y, axis.x)
+		var wind_w: float = long_len * 0.14
+		for off: float in [long_len * 0.22 * front_sign, -long_len * 0.30 * front_sign]:
+			var wc: Vector2 = c + axis * off
+			var wsize: Vector2 = axis.abs() * wind_w + perp.abs() * (short_len - 12.0)
+			draw_rect(Rect2(wc - wsize / 2.0, wsize), glass)
+		var roof_size: Vector2 = axis.abs() * long_len * 0.24 + perp.abs() * (short_len - 16.0)
+		draw_rect(Rect2(c - axis * long_len * 0.05 * front_sign - roof_size / 2.0, roof_size), edge_color(kind), false, 1.0)
+		var light_col: Color = edge_color(Kind.PUMP).lightened(0.55) if lit else edge_color(kind).darkened(0.3)
+		for side: float in [-1.0, 1.0]:
+			var lc: Vector2 = c + axis * (long_len / 2.0 - 4.0) * front_sign + perp * (short_len / 2.0 - 7.0) * side
+			draw_rect(Rect2(lc - Vector2(3, 3), Vector2(6, 6)), light_col)
+			var tc: Vector2 = c - axis * (long_len / 2.0 - 3.0) * front_sign + perp * (short_len / 2.0 - 7.0) * side
+			draw_rect(Rect2(tc - Vector2(2, 2), Vector2(4, 4)), edge_color(Kind.PUMP).darkened(0.3))
+	elif kind == Kind.DUMPSTER:
+		var lid := Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.4))
+		draw_rect(rect, color_of(kind).darkened(0.25))
+		draw_rect(lid, color_of(kind).lightened(0.25))
+		draw_rect(lid, edge_color(kind), false, 1.0)
+		draw_line(Vector2(rect.position.x, rect.end.y - 5.0), Vector2(rect.end.x, rect.end.y - 5.0), edge_color(kind), 1.0)
 	elif kind == Kind.CRATE:
 		# Crate stack: taped top crate (diagonal tape) and the edge of the second crate showing below.
 		var edge: Color = edge_color(kind)
@@ -344,7 +433,7 @@ func _ground_kind(cell: Vector2i, kind: Kind) -> Kind:
 	if is_furniture(kind):
 		for dir: Vector2i in dirs:
 			var n: Kind = kind_at(cell + dir)
-			if n == Kind.SIDEWALK or n == Kind.STREET:
+			if n == Kind.SIDEWALK or n == Kind.STREET or n == Kind.ASPHALT or n == Kind.STALL or n == Kind.CANOPY:
 				return n
 	return Kind.FLOOR
 

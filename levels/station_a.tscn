@@ -103,31 +103,31 @@ size = Vector2(28, 156)
 size = Vector2(124, 28)
 
 [sub_resource type="RectangleShape2D" id="Cooler_1"]
-size = Vector2(60, 92)
-
-[sub_resource type="RectangleShape2D" id="Cooler_2"]
 size = Vector2(28, 92)
 
-[sub_resource type="RectangleShape2D" id="Cooler_3"]
-size = Vector2(60, 92)
-
 [sub_resource type="RectangleShape2D" id="Crate_1"]
-size = Vector2(60, 60)
+size = Vector2(28, 28)
 
 [sub_resource type="RectangleShape2D" id="Crate_2"]
-size = Vector2(28, 28)
-
-[sub_resource type="RectangleShape2D" id="Crate_3"]
-size = Vector2(28, 28)
-
-[sub_resource type="RectangleShape2D" id="Crate_4"]
 size = Vector2(60, 28)
 
-[sub_resource type="RectangleShape2D" id="Crate_5"]
+[sub_resource type="RectangleShape2D" id="Pump_1"]
+size = Vector2(60, 92)
+
+[sub_resource type="RectangleShape2D" id="Pump_2"]
+size = Vector2(60, 92)
+
+[sub_resource type="RectangleShape2D" id="Car_1"]
 size = Vector2(124, 60)
 
-[sub_resource type="RectangleShape2D" id="Crate_6"]
+[sub_resource type="RectangleShape2D" id="Car_2"]
 size = Vector2(124, 60)
+
+[sub_resource type="RectangleShape2D" id="Dumpster_1"]
+size = Vector2(60, 60)
+
+[sub_resource type="RectangleShape2D" id="Dumpster_2"]
+size = Vector2(28, 28)
 
 [sub_resource type="RectangleShape2D" id="Zone_EscapeZone"]
 size = Vector2(192, 64)
@@ -148,8 +148,8 @@ size = Vector2(192, 96)
 size = Vector2(160, 192)
 
 [sub_resource type="NavigationPolygon" id="Navigation_poly"]
-vertices = PackedVector2Array(1300, 108, 1300, 276, 1290, 266, 1290, 214, 1164, 276, 1238, 266, 1164, 108, 1238, 214, 1206, 406, 1206, 458, 1034, 426, 1108, 332, 940, 108, 1108, 108, 1108, 150, 982, 150, 940, 204, 982, 202, 1270, 332, 1270, 406, 1034, 246, 1108, 202, 982, 246, 1290, 458, 1290, 426, 1300, 426, 1300, 468, 812, 468, 906, 426, 918, 426, 854, 426, 812, 108, 854, 246, 884, 108, 884, 204, 906, 246, 982, 426, 970, 426, 970, 246, 918, 246, 652, 588, 652, 532, 756, 524, 1356, 524, 970, 662, 822, 662, 970, 746, 1428, 852, 44, 852, 822, 746, 362, 714, 1386, 298, 1386, 246, 1428, 170, 214, 714, 492, 204, 492, 148, 502, 182, 502, 298, 586, 554, 586, 438, 596, 532, 596, 588, 652, 204, 652, 148, 756, 52, 586, 298, 596, 204, 44, 44, 214, 630, 586, 182, 596, 148, 1366, 170, 1356, 246, 492, 588, 502, 554, 492, 532, 502, 438, 1356, 52, 1366, 86, 362, 630, 1428, 44, 1428, 86, 1356, 298, 436, 588, 436, 204, 436, 532, 436, 148)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(2, 1, 4, 5), PackedInt32Array(5, 4, 6, 7), PackedInt32Array(7, 6, 0, 3), PackedInt32Array(8, 9, 10, 11), PackedInt32Array(12, 13, 14, 15), PackedInt32Array(16, 12, 15, 17), PackedInt32Array(11, 18, 19, 8), PackedInt32Array(11, 10, 20, 21), PackedInt32Array(17, 21, 20, 22, 16), PackedInt32Array(23, 24, 25, 26), PackedInt32Array(23, 26, 27, 9), PackedInt32Array(9, 27, 28, 29), PackedInt32Array(30, 28, 27), PackedInt32Array(30, 27, 31, 32), PackedInt32Array(32, 31, 33, 34), PackedInt32Array(35, 32, 34, 16), PackedInt32Array(36, 10, 9), PackedInt32Array(36, 9, 37), PackedInt32Array(22, 36, 37, 38), PackedInt32Array(16, 22, 38), PackedInt32Array(16, 38, 39), PackedInt32Array(35, 16, 39), PackedInt32Array(35, 39, 29, 28), PackedInt32Array(9, 29, 37), PackedInt32Array(40, 41, 42, 43, 44, 45), PackedInt32Array(46, 47, 48, 49), PackedInt32Array(49, 48, 50, 45), PackedInt32Array(51, 52, 53, 47), PackedInt32Array(54, 50, 48), PackedInt32Array(55, 56, 57, 58), PackedInt32Array(59, 60, 61, 62), PackedInt32Array(63, 64, 65, 42), PackedInt32Array(66, 67, 63, 42, 41, 61, 60), PackedInt32Array(54, 48, 68, 69), PackedInt32Array(67, 66, 70, 71), PackedInt32Array(72, 53, 52, 73), PackedInt32Array(59, 62, 74, 75), PackedInt32Array(75, 74, 76, 77), PackedInt32Array(72, 73, 78, 79), PackedInt32Array(40, 45, 50, 80, 62), PackedInt32Array(81, 82, 79, 78), PackedInt32Array(68, 81, 78, 65), PackedInt32Array(68, 65, 64, 71), PackedInt32Array(58, 66, 60, 77), PackedInt32Array(43, 83, 51, 47), PackedInt32Array(43, 47, 46, 44), PackedInt32Array(74, 62, 80), PackedInt32Array(84, 74, 80), PackedInt32Array(85, 55, 58), PackedInt32Array(58, 77, 76, 86, 68, 85), PackedInt32Array(84, 80, 69, 68, 86), PackedInt32Array(87, 85, 68), PackedInt32Array(71, 70, 57, 56), PackedInt32Array(68, 71, 56), PackedInt32Array(68, 56, 87)])
+vertices = PackedVector2Array(1300, 108, 1300, 276, 1290, 266, 1290, 214, 1164, 276, 1238, 266, 1164, 108, 1238, 214, 1206, 406, 1206, 458, 1034, 426, 1108, 332, 940, 108, 1108, 108, 1108, 150, 982, 150, 940, 204, 982, 202, 1270, 332, 1270, 406, 1034, 246, 1108, 202, 982, 246, 1290, 458, 1290, 426, 1300, 426, 1300, 468, 812, 468, 906, 426, 918, 426, 854, 426, 812, 108, 854, 246, 884, 108, 884, 204, 906, 246, 982, 426, 970, 426, 970, 246, 918, 246, 652, 588, 652, 532, 756, 524, 1356, 524, 970, 694, 822, 694, 970, 778, 1428, 852, 44, 852, 822, 778, 1386, 298, 1386, 246, 1428, 170, 492, 204, 492, 148, 502, 182, 502, 298, 586, 554, 586, 438, 596, 532, 596, 588, 652, 204, 652, 148, 756, 52, 586, 298, 596, 204, 586, 182, 596, 148, 1366, 170, 1356, 246, 492, 588, 502, 554, 492, 532, 502, 438, 1356, 52, 1366, 86, 362, 714, 362, 630, 214, 714, 44, 44, 214, 630, 1428, 44, 1428, 86, 1356, 298, 436, 588, 436, 204, 436, 532, 436, 148)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(2, 1, 4, 5), PackedInt32Array(5, 4, 6, 7), PackedInt32Array(7, 6, 0, 3), PackedInt32Array(8, 9, 10, 11), PackedInt32Array(12, 13, 14, 15), PackedInt32Array(16, 12, 15, 17), PackedInt32Array(11, 18, 19, 8), PackedInt32Array(11, 10, 20, 21), PackedInt32Array(17, 21, 20, 22, 16), PackedInt32Array(23, 24, 25, 26), PackedInt32Array(23, 26, 27, 9), PackedInt32Array(9, 27, 28, 29), PackedInt32Array(30, 28, 27), PackedInt32Array(30, 27, 31, 32), PackedInt32Array(32, 31, 33, 34), PackedInt32Array(35, 32, 34, 16), PackedInt32Array(36, 10, 9), PackedInt32Array(36, 9, 37), PackedInt32Array(22, 36, 37, 38), PackedInt32Array(16, 22, 38), PackedInt32Array(16, 38, 39), PackedInt32Array(35, 16, 39), PackedInt32Array(35, 39, 29, 28), PackedInt32Array(9, 29, 37), PackedInt32Array(40, 41, 42, 43, 44, 45), PackedInt32Array(46, 47, 48, 49), PackedInt32Array(50, 51, 52, 47), PackedInt32Array(53, 54, 55, 56), PackedInt32Array(57, 58, 59, 60), PackedInt32Array(61, 62, 63, 42), PackedInt32Array(64, 65, 61, 42, 41, 59, 58), PackedInt32Array(65, 64, 66, 67), PackedInt32Array(68, 52, 51, 69), PackedInt32Array(57, 60, 70, 71), PackedInt32Array(71, 70, 72, 73), PackedInt32Array(68, 69, 74, 75), PackedInt32Array(40, 45, 49, 76, 77, 60), PackedInt32Array(76, 49, 48, 78), PackedInt32Array(78, 48, 79, 80), PackedInt32Array(81, 82, 75, 74), PackedInt32Array(79, 81, 74, 63), PackedInt32Array(79, 63, 62, 67), PackedInt32Array(56, 64, 58, 73), PackedInt32Array(43, 83, 50, 47), PackedInt32Array(43, 47, 46, 44), PackedInt32Array(70, 60, 77), PackedInt32Array(84, 70, 77), PackedInt32Array(85, 53, 56), PackedInt32Array(56, 73, 72, 86, 79, 85), PackedInt32Array(84, 77, 80, 79, 86), PackedInt32Array(87, 85, 79), PackedInt32Array(67, 66, 55, 54), PackedInt32Array(79, 67, 54), PackedInt32Array(79, 54, 87)])
 agent_radius = 12.0
 
 [node name="StationA" type="Node2D" unique_id=579280645]
@@ -166,7 +166,7 @@ tuning_overrides = {
 
 [node name="Tiles" type="Node2D" parent="." unique_id=1038217877]
 script = ExtResource("2_fwvkj")
-rows = PackedStringArray("%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%", "%___,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,,,,,,,,,,,##################,,,%", "%___,,,,,,,,,,,,,,,,,,,,#...#......#:::::#,GG%", "%___,,,,,,,,,,,,,,,,,,,,w...#......+:::::#,GG%", "%___,,,,,,,,,,#,,,,#,,,,w...#..TTTT#:::::#,,,%", "%___,,,,,,,,,,,,II,,,,,,w..........#:::::+,,,%", "%___,,,,,,,,,,,,II,,,,,,#..........#:::G:#,,,%", "%___,,,,,,,,,,,,II,,,,,,#..S.S.S...#:::::#G,,%", "%___,,,,,,,,,,,,,,,,,,,,+..S.S.S...#######,,,%", "%___,,,,,,,,,,,,,,,,,,,,#..S.S.S........I#,,,%", "%___,,,,,,,,,,,,,,,,,,,,#..S.S.S........I#,,,%", "%___,,,,,,,,,,,,,,,,,,,,w..S.S.S........I#,,,%", "%___,,,,,,,,,,,,,,,,,,,,w.............GG.#,,,%", "%___,,,,,,,,,,,,II,,,,,,#................#,,,%", "%___,,,,,,,,,,,,II,,,,,,##wwww#######www##,,,%", "%___,,,,,,,,,,,,II,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,#,,,,#,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,GGGG,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,GGGG,,,,,,,,,,,,,,,GGGG,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,,,,,,,,,,,,,GGGG,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%___,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,%", "%____________________________________________%", "%____________________________________________%", "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%")
+rows = PackedStringArray("%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%", "%___`````````````````,,,``````````````````,,,%", "%___``,``````````````,,,##################,,,%", "%___`,```````````````,,,#...#......#:::::#,**%", "%___`````````````````,,,w...#......+:::::#,**%", "%___`,````````#----#`,,,w...#..TTTT#:::::#,,,%", "%___``````````--^^--`,,,w..........#:::::+,,,%", "%___``````````-,^^--`,,,#..........#:::G:#,,,%", "%___``````````--^^--`,,,#..S.S.S...#:::::#*,,%", "%___``````````------`,,,+..S.S.S...#######,,,%", "%___``````````------`,,,#..S.S.S........I#,,,%", "%___````,,,,``------`,,,#..S.S.S........I#,,,%", "%___``````````------`,,,w..S.S.S........I#,,,%", "%___``````````------`,,,w.............GG.#,,,%", "%___``````````--^^--`,,,#................#,,,%", "%___``,```````--^^,-`,,,##wwww#######www##,,,%", "%___``````````--^^--`,,,`,,,,,,,,,,,,,,,,,,,,%", "%___``````````#----#`````,,,,,,,,,,,,,,,,,,,,%", "%___``````````````````````````````````````,,,%", "%___`|||||||``````````````````````````````,,,%", "%___`||~~~~|`````````````|||||||``````````,,,%", "%___`||~~~~|`````````````|||||||``````````,,,%", "%___`,,|||||`````````````|~~~~||``````````,,,%", "%___`|||||||````````,````|~~~~||``,```````,,,%", "%___`````````````````````|||||||``````````,,,%", "%____________________________________________%", "%____________________________________________%", "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%")
 
 [node name="Walls" type="StaticBody2D" parent="." unique_id=2083121726]
 collision_mask = 0
@@ -307,40 +307,40 @@ collision_mask = 0
 shape = SubResource("Counter_1")
 
 [node name="Cooler1" type="CollisionShape2D" parent="Walls" unique_id=1317627485]
-position = Vector2(544, 240)
+position = Vector2(1296, 368)
 shape = SubResource("Cooler_1")
 
-[node name="Cooler2" type="CollisionShape2D" parent="Walls" unique_id=676914680]
-position = Vector2(1296, 368)
-shape = SubResource("Cooler_2")
-
-[node name="Cooler3" type="CollisionShape2D" parent="Walls" unique_id=365756912]
-position = Vector2(544, 496)
-shape = SubResource("Cooler_3")
-
 [node name="Crate1" type="CollisionShape2D" parent="Walls" unique_id=1030464652]
-position = Vector2(1408, 128)
+position = Vector2(1264, 240)
 shape = SubResource("Crate_1")
 
 [node name="Crate2" type="CollisionShape2D" parent="Walls" unique_id=1316369441]
-position = Vector2(1264, 240)
+position = Vector2(1248, 432)
 shape = SubResource("Crate_2")
 
-[node name="Crate3" type="CollisionShape2D" parent="Walls" unique_id=86801440]
-position = Vector2(1360, 272)
-shape = SubResource("Crate_3")
+[node name="Pump1" type="CollisionShape2D" parent="Walls" unique_id=973405412]
+position = Vector2(544, 240)
+shape = SubResource("Pump_1")
 
-[node name="Crate4" type="CollisionShape2D" parent="Walls" unique_id=1582277910]
-position = Vector2(1248, 432)
-shape = SubResource("Crate_4")
+[node name="Pump2" type="CollisionShape2D" parent="Walls" unique_id=1221286970]
+position = Vector2(544, 496)
+shape = SubResource("Pump_2")
 
-[node name="Crate5" type="CollisionShape2D" parent="Walls" unique_id=467806958]
+[node name="Car1" type="CollisionShape2D" parent="Walls" unique_id=1685336612]
 position = Vector2(288, 672)
-shape = SubResource("Crate_5")
+shape = SubResource("Car_1")
 
-[node name="Crate6" type="CollisionShape2D" parent="Walls" unique_id=1297742772]
-position = Vector2(896, 704)
-shape = SubResource("Crate_6")
+[node name="Car2" type="CollisionShape2D" parent="Walls" unique_id=1181126446]
+position = Vector2(896, 736)
+shape = SubResource("Car_2")
+
+[node name="Dumpster1" type="CollisionShape2D" parent="Walls" unique_id=1697209392]
+position = Vector2(1408, 128)
+shape = SubResource("Dumpster_1")
+
+[node name="Dumpster2" type="CollisionShape2D" parent="Walls" unique_id=1836905497]
+position = Vector2(1360, 272)
+shape = SubResource("Dumpster_2")
 
 [node name="SpawnPoints" type="Node2D" parent="." unique_id=389890534]
 
