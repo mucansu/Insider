@@ -21,6 +21,10 @@
 @ P PhoneSpot .
 @ O BackroomSpot .
 @ x ShelfProp1 .
+; US-055: security camera (real + fake, looking toward Register) and the DVR.
+@ k Camera1 .
+@ f CameraFake1 .
+@ d Dvr .
 @ 1 Spawn1 .
 @ 2 Spawn2 .
 @ 3 Spawn3 .
@@ -32,7 +36,7 @@
 ####################
 #...O.......g.....N#
 #.VM.......a....b..#
-#..................#
+#...d..f.........k.#
 #.........B........#
 #........o.........#
 #......jx......CRP.#

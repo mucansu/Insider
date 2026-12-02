@@ -328,3 +328,7 @@ HUD_REPORT_FAILED,Rapor kaydedilemedi,Could not save the report
 MENU_UNCLEAN_EXIT,Geçen oyun temiz kapanmadı.,The last game did not close cleanly.
 MENU_PACK_LOG,Logu paketle,Pack the log
 HUD_REPORT_SAVED_ELSEWHERE,Rapor kaydedildi (exe yanına yazılamadı): %s,Report saved (not next to the exe): %s
+EVENT_CAMERA_SAW,Kamera gördü: {name}!,The camera saw {name}!
+EVENT_CAMERA_SAW_SELF,Kamera seni gördü!,The camera saw you!
+EVENT_CAMERA_WIPED,Kayıt silindi — kameralar {seconds} sn kapalı,Recording wiped — cameras off for {seconds} s
+INTERACT_DVR_WIPE,Kaydı sil,Wipe the recording

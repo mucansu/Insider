@@ -584,6 +584,8 @@ class Tracker:
 	## US-053: recognised in prep (owner detection before the start): peer -> level time (s) of the recognition; once per player;
 	## counted in the result's `recognized`.
 	var prep_recognized: Dictionary = {}
+	## US-055: recognised by a security camera this job (peer -> true; once per player); a DVR wipe clears it. Counted in `recognized`.
+	var camera_recognized: Dictionary = {}
 	## Players who left the session mid-job (IS-099): peer -> {"name", "slot"} (roster entry at the moment they left).
 	## They appear in the result's `players` with `left: true`; economy is unchanged (no share, no bail).
 	var departed: Dictionary = {}
@@ -653,6 +655,17 @@ class Tracker:
 			return false
 		prep_recognized[peer] = snappedf(maxf(at_s, 0.0), 0.01)
 		return true
+
+	## US-055: a security camera saw the player in the act. False if invalid or already on record.
+	func note_camera_recognized(peer: int) -> bool:
+		if peer <= 0 or camera_recognized.has(peer):
+			return false
+		camera_recognized[peer] = true
+		return true
+
+	## US-055: DVR wiped: this job's camera recognitions are gone.
+	func wipe_camera_records() -> void:
+		camera_recognized.clear()
 
 	func note_social(peer: int) -> void:
 		if peer > 0:
@@ -820,7 +833,8 @@ class Tracker:
 				"loot": loot,
 				"bail": bail,
 				"witness_released": witness,
-				"recognized": (1 if witness else 0) + int(recognized_extra.get(id, 0)) + (1 if prep_recognized.has(id) else 0),
+				"recognized": (1 if witness else 0) + int(recognized_extra.get(id, 0)) + (1 if prep_recognized.has(id) else 0) \
+					+ (1 if camera_recognized.has(id) else 0),
 				"left": false,
 			}
 		# IS-099: players who left mid-job are listed with `left: true` and zero share/bail (economy as before: they are not
