@@ -21,7 +21,7 @@ const MOVE_RIGHT := &"move_right"
 const MOVE_UP := &"move_up"
 const MOVE_DOWN := &"move_down"
 ## Actions tracked for held / just pressed (S5).
-const ACTIONS: Array[StringName] = [&"sprint", &"sneak", &"interact", &"intimidate"]
+const ACTIONS: Array[StringName] = [&"sprint", &"sneak", &"interact", &"intimidate", &"throw"]
 const LOOK_LEFT := &"look_left"
 const LOOK_RIGHT := &"look_right"
 const LOOK_UP := &"look_up"
@@ -138,6 +138,16 @@ func look_vector(origin: Vector2) -> Vector2:
 		var toward: Vector2 = world - origin
 		return toward.normalized() if toward.length() >= 1.0 else Vector2.ZERO
 	return _look
+
+
+## Cursor world point for aiming (US-056 throw): only with the mouse as the last look device on a device source, else INF.
+func aim_point() -> Vector2:
+	if _source != Source.DEVICE or _look_device != LookDevice.MOUSE or not is_inside_tree():
+		return Vector2.INF
+	if UiInput.is_gameplay_input_blocked():
+		return Vector2.INF
+	var viewport: Viewport = get_viewport()
+	return viewport.get_canvas_transform().affine_inverse() * viewport.get_mouse_position()
 
 
 func look_device() -> LookDevice:

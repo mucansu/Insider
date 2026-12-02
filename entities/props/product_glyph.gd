@@ -11,6 +11,7 @@ const SHAPES := {
 	&"bread": [Vector2(16.0, 11.0), "muted", "E"],
 	&"cola": [Vector2(9.0, 15.0), "accent", "K"],
 	&"water": [Vector2(14.0, 17.0), "fg", "D"],
+	&"empty_bottle": [Vector2(7.0, 14.0), "muted", "Ş"],
 }
 const DEFAULT_SHAPE: Array = [Vector2(8.0, 8.0), "line", ""]
 

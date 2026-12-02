@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ThrowTuning" format=3]
+
+[ext_resource type="Script" path="res://data/throw_tuning.gd" id="1_throw"]
+
+[resource]
+script = ExtResource("1_throw")
+min_range = 96.0
+max_range = 320.0
+hold_ramp_sec = 0.9
+range_tolerance = 48.0
+flight_min_sec = 0.45
+flight_max_sec = 0.6
+arc_peak_px = 48.0
+noise_px = 220.0
+noise_kind = &"bottle"
+seen_suspicion = 40.0
+hit_radius = 20.0
+hit_suspicion = 100.0
