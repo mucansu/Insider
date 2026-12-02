@@ -110,6 +110,8 @@ var _cover_broken: bool = false
 var _contact_params: ContactRules.Params = null
 var _contact := ContactRules.Predictor.new()
 var _contact_slow_frames: int = 0
+## IS-057: catch decision measurement (host decision / local `seen`; dump `catch`).
+var _probe := CatchProbe.new()
 
 @onready var _input: PlayerInput = $PlayerInput
 @onready var _sync: MultiplayerSynchronizer = $MultiplayerSynchronizer
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_local = is_multiplayer_authority()
 	_apply_sync_rate()
 	_buffer = SnapshotBuffer.new(tuning.interpolation_delay)
+	_buffer.max_speed = tuning.sprint_speed  # IS-057: dead-reckoning velocity cap (single source)
 	_noise_profile = NoiseProfile.load_default()
 	_step_noise = NoiseRules.Cadence.new(_noise_profile.step_interval)
 	var vision: VisionTuning = load(VisionTuning.PATH) as VisionTuning
@@ -146,6 +149,7 @@ func _ready() -> void:
 		_sync.synchronized.connect(_on_synchronized)
 	_track_walls = Args.is_automated()
 	_status.changed.connect(status_changed.emit)
+	_status.changed.connect(_on_status_changed)
 	_status.rescued.connect(rescued.emit)
 	Game.players_changed.connect(_refresh_identity)
 	Game.session_event.connect(_on_session_event)
@@ -176,6 +180,8 @@ func _physics_process(delta: float) -> void:
 			interaction_tags(), free and _input.is_held(ALT_INTERACT_ACTION))
 	if _track_walls and overlaps_world():
 		_wall_frames += 1
+	if _local and _track_walls:
+		_probe.record(_now(), global_position)
 
 
 func _process(delta: float) -> void:
@@ -265,14 +271,34 @@ func times_held() -> int:
 	return _status.times_held()
 
 
-## Host only: holds (caught after `window` s; can be rescued with PULL).
-func host_hold(window: float) -> bool:
-	return _status.host_hold(window)
+## Host only: holds (caught after `window` s; can be rescued with PULL). `lag_s` = the decision's staleness allowance (IS-057).
+func host_hold(window: float, lag_s: float = -1.0) -> bool:
+	return _status.host_hold(window, lag_s)
 
 
-## Host only: permanent catch; `by` is the catcher (&"chaser", &"owner"; S3 addendum `player_caught {peer, by}`).
-func host_catch(by: StringName = &"") -> bool:
-	return _status.host_catch(by)
+## Host only: permanent catch; `by` is the catcher (&"chaser", &"owner"; S3 addendum `player_caught {peer, by, lag_s?}`).
+func host_catch(by: StringName = &"", lag_s: float = -1.0) -> bool:
+	return _status.host_catch(by, lag_s)
+
+
+## IS-057 (host): seconds since the newest synchronised position arrived (0 on the authoritative copy or before any data).
+func since_snapshot() -> float:
+	if _local or _buffer == null:
+		return 0.0
+	return _buffer.since_arrival(_now())
+
+
+## IS-057 (host): velocity at the newest synchronised position (catch dead reckoning). Authoritative copy, or no data yet: the
+## current velocity.
+func snapshot_velocity() -> Vector2:
+	if _local or _buffer == null or not _buffer.has_data():
+		return velocity
+	return _buffer.latest_velocity()
+
+
+## IS-057 (host): records the hold/catch decision made against this player (dump `player_states.<peer>.catch`).
+func note_catch_decision(spot: Vector2, net_pos: Vector2, age: float, lead: float, lag_s: float, vel: Vector2) -> void:
+	_probe.note_decision(spot, net_pos, age, lead, lag_s, vel)
 
 
 ## Host only: releases the hold.
@@ -391,6 +417,7 @@ func motion_state() -> Dictionary:
 		"max_gap_ms": roundi(_buffer.max_gap() * 1000.0) if _buffer != null else 0,
 		"status": _status.state if _status != null else PlayerStatus.State.FREE,
 		"contact": {"predicted": _contact.predicted, "slow_frames": _contact_slow_frames},
+		"catch": _probe.state(),
 	}
 
 
@@ -464,6 +491,12 @@ func _emit_step_noise(delta: float) -> void:
 	var stepping: bool = radius > 0.0 and get_real_velocity().length() >= _noise_profile.step_min_speed
 	if _step_noise.tick(delta, stepping):
 		NoiseBus.emit_noise(global_position, radius, kind, peer_id())
+
+
+## IS-057: the local copy notes where it was when the host's hold/catch decision was made (automation measurement).
+func _on_status_changed(value: int) -> void:
+	if _local and _track_walls and value != PlayerStatus.State.FREE:
+		_probe.note_stop(_now(), maxi(Net.get_ping_ms(1), 0) if Net.is_online() and not Net.is_host() else 0)
 
 
 func _on_interaction_started(action_key: String, duration: float) -> void:

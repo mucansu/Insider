@@ -1,0 +1,25 @@
+{
+  "_doc": "IS-057 (KR-049): yakalama kararında bayatlık payı + ölü hesap. Seviye store_a, nüfus kapalı (tests/fixtures/store_a_nopop.tscn). c2 owner_detect rotasıyla personel tarafında durur → bağırış → sahip tutar → 6 sn pencere dolar (`player_caught {by: owner, lag_s}`; tutma kararı c2 dururken). Bağırıştan 8 sn sonra komşu yan sokaktan çıkar; c1 kaldırımda yerinde kısa geri-ileri koşarken görülür (örtü 'koşma'), sonra batıya sabit yürür (eksen 0,7: 98 px/sn; tam yürüyüşte 150 ms'de komşu kaldırımın sonuna dek yetişemeyebiliyor): komşu (190) arkadan yetişir ve yürüyen c1'i menzilin kıyısında yakalar. Karar host'ta c1'in en güncel konumu hız × yaş kadar ileri alınarak (en çok 0,2 sn) verilir. Ölçüt (oyuncu gözü): host'un karar konumu (`player_states.$c1.catch.spot`) ile c1'in kendini o anda gördüğü konum (`catch.seen`: yakalama ona ulaştığında ping/2 önceki konumu) farkı ≤ 1 karo (32 px) — 150 ve 300 ms'de koşulur (`--latency-ms 300`); karar anında c1 yürüyor (hız ≥ 40 px/sn: komşuyla çakışırken US-037 temas yavaşlaması ×0,5 binebilir); `player_caught.lag_s` dökümde (pay 0,2-0,35; net_smoke'ta gecikmeye özel beklenti yok — 150 ms'de 0,2 tabanını test_lag_rules.gd::test_staleness bekler). 'Görüldü' göz ikonu host ölçeriyle aynı kaynaktan (şüphe ≥ 30, tests/unit/test_vision_game.gd:78-81): c2'nin kopyalarında exposure 2 görülür. Biçim: tools/net_smoke.py docstring.",
+  "level": "res://tests/fixtures/store_a_nopop.tscn",
+  "player_scene": "res://entities/player/player.tscn",
+  "clients": 2,
+  "duration": 30,
+  "bots": {
+    "c1": "res://tests/net/bots/catch_lag_c1.json",
+    "c2": "res://tests/net/bots/owner_detect_c1.json"
+  },
+  "expect": [
+    {"eq": ["*.level", "res://tests/fixtures/store_a_nopop.tscn"]},
+    {"has": ["host.chasers.catches", "$c1"]},
+    {"eq": ["*.player_states.$c1.status", 2]},
+    {"eq": ["*.player_states.$c2.status", 2]},
+    {"near": ["host.player_states.$c1.catch.spot", "c1.player_states.$c1.catch.seen", 32]},
+    {"near": ["host.player_states.$c2.catch.spot", "c2.player_states.$c2.catch.seen", 32]},
+    {"between": ["host.player_states.$c1.catch.speed", 40, 240]},
+    {"between": ["host.player_states.$c1.catch.lag_s", 0.2, 0.35]},
+    {"eq": ["*.heist.events_main.1.kind", "player_caught"]},
+    {"between": ["*.heist.events_main.1.data.lag_s", 0.2, 0.35]},
+    {"has": ["*.vision.exposure_history.$c2", 2]},
+    {"all_equal": "heist.events_shared"}
+  ]
+}

@@ -46,7 +46,7 @@ func test_tuning_matches_kr019() -> void:
 	eq(t.notice_threshold, 30.0)
 	eq(t.investigate_threshold, 60.0)
 	eq(t.detect_threshold, 100.0)
-	near(t.grace_sec, 0.2, 0.0001, "oyuncu lehine 0,2 sn")
+	near(LagTuning.load_default().pay_min_sec, 0.2, 0.0001, "oyuncu lehine en az 0,2 sn (IS-057: tek kaynak lag_tuning)")
 	near(t.gap_tolerance_sec, 0.2, 0.0001, "kısa kesinti toleransı 0,2 sn (US-006 t2)")
 	eq(t.max_turn_deg_per_sec, 120.0, "dönüş tavanı")
 	eq(t.resource_path.get_file(), "perception_tuning.tres")

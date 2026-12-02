@@ -123,22 +123,25 @@ func _chase(delta: float) -> Vector2:
 	_b.target = peer
 	_since_seen = 0.0
 	var player: Node2D = _b.senses.player(peer)
-	var spot: Vector2 = _b.senses.predicted(player, c.lead_cap_sec)
+	var spot: Vector2 = _b.senses.catch_spot(player)  # IS-057: dead reckoning, wall fallback
 	_contact = CivilianRules.contact_step(_contact, _b.body.global_position.distance_to(spot), c.contact_reach, delta)
 	if _contact >= c.contact_time - 0.0001:
 		_contact = 0.0
-		_hold(peer, player)
+		_hold(peer, player, spot)
 		return Vector2.ZERO
-	_b.mover.move_to(CivilianSenses.position_of(player), _b.owner_tuning.hold_speed, c.contact_reach * 0.5)
+	# IS-057: pursue the dead-reckoned spot the contact is measured to (not the stale net position behind it).
+	_b.mover.move_to(spot if spot.is_finite() else CivilianSenses.position_of(player), _b.owner_tuning.hold_speed,
+		c.contact_reach * 0.5)
 	return _b.walk(delta, spot)
 
 
-func _hold(peer: int, player: Node) -> void:
+func _hold(peer: int, player: Node2D, spot: Vector2) -> void:
 	var t: OwnerTuning = _b.owner_tuning
 	var window: float = CivilianRules.hold_window(int(player.call(&"times_held")), t.hold_window_sec,
 		t.hold_window_repeat_sec)
-	if not bool(player.call(&"host_hold", window)):
+	if not bool(player.call(&"host_hold", window, _b.senses.lag_pay(peer))):
 		return
+	_b.senses.note_catch(player, spot)
 	held_peer = peer
 	_rescue_cb = _on_rescued.bind(peer)
 	player.connect(&"rescued", _rescue_cb, CONNECT_ONE_SHOT)

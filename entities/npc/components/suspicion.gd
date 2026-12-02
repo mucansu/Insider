@@ -17,6 +17,8 @@ extends Node
 ## US-049: while the job is in prep (`Game.heist_in_prep()`; crew gathering, no penalty) meters do not fill: observations are still taken,
 ## `apply_delta` ignores increases. US-053 (KR-046): unless `prep_open` (set by the owner's brain only) - then meters fill and drain in
 ## prep exactly as in the job (same multipliers, loiter grace, staff zone); the brain turns detection into recognition, not an alarm.
+## IS-057 (KR-049): the player-favouring slack is per player - `grace_query(peer_id) -> float` (the senses' staleness allowance) if
+## set, else the minimum allowance `LagTuning.pay_min_sec` (data/lag_tuning.tres; single source).
 
 ## Host only: the `level` threshold of `peer_id` was crossed upward.
 signal threshold_reached(peer_id: int, level: int)
@@ -39,6 +41,8 @@ var innocent_decay_per_sec: float = -1.0
 var latch_level: int = Level.CALM
 ## US-053: meters also work in the job's prep (the owner's brain sets it; civilians stay closed in prep).
 var prep_open: bool = false
+## IS-057: per-player slack `func(peer_id) -> float` (s); empty = the minimum allowance for everyone.
+var grace_query: Callable = Callable()
 
 ## peer_id -> SuspicionMeter
 var _meters: Dictionary = {}
@@ -67,7 +71,7 @@ static func params_for(source: PerceptionTuning) -> SuspicionMeter.Params:
 	p.decay_per_sec = source.decay_per_sec
 	p.thresholds = PackedFloat32Array([source.notice_threshold, source.investigate_threshold,
 		source.detect_threshold])
-	p.grace = source.grace_sec
+	p.grace = LagTuning.load_default().pay_min_sec  # IS-057: minimum allowance; per player via grace_query
 	p.gap_tolerance = source.gap_tolerance_sec
 	return p
 
@@ -101,7 +105,8 @@ func tick(delta: float) -> void:
 		var p: SuspicionMeter.Params = _params
 		if innocent_seen:
 			p = _innocent
-		for l: int in meter.step(p, obs.rate, delta):
+		var grace: float = float(grace_query.call(peer_id)) if grace_query.is_valid() else -1.0
+		for l: int in meter.step(p, obs.rate, delta, grace):
 			reached.append([peer_id, l])
 	for peer_id: int in _meters.keys():
 		if observations.has(peer_id):

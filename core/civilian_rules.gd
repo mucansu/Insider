@@ -7,7 +7,7 @@ extends RefCounted
 ##   Fill = base x band x factor (PerceptionRules); decay when unseen, `innocent_decay` when seen but innocent.
 ## - Cover (US-016 AC6, GDD §9.2): with customers inside, customer-zone factors are scaled by `cover_factor`; staff side and cash rows are exempt.
 ## - Reaction bubble ("?"/"!"): derived client-side from the replicated meter (ON-04); "?" has hysteresis, "!" locks while the brain is alarmed.
-## - Contact (hold/catch): host position is led by `velocity x min(RTT/2, lead_cap)` (ON-03, favours the player); needs `contact_time` uninterrupted within `reach`.
+## - Contact (hold/catch): needs `contact_time` uninterrupted within `reach` of the dead-reckoned position (IS-057 `LagRules`, ON-03).
 ## - Grocery interactions (US-010): purchase cost, loiter threshold moment, distraction log, planted-phone clock (end of file).
 
 enum Zone { OUTSIDE, CUSTOMER, STAFF, BACKROOM }
@@ -156,12 +156,6 @@ static func zone_at(pos: Vector2, rects: Dictionary) -> Zone:
 			if r.grow(0.001).has_point(pos):
 				found = z
 	return found
-
-
-## ON-03: for hold/catch decisions the player's position is led along velocity by `min(RTT/2, cap)`.
-static func predicted_position(pos: Vector2, velocity: Vector2, rtt_ms: float, cap_sec: float) -> Vector2:
-	var lead: float = clampf(maxf(rtt_ms, 0.0) * 0.0005, 0.0, maxf(cap_sec, 0.0))
-	return pos + velocity * lead
 
 
 ## One contact step: accumulates while within reach (`dist <= reach`), resets outside.

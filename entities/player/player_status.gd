@@ -7,7 +7,9 @@ extends Node2D
 ##   "pull" 1 s) or CAUGHT (permanent; `host_catch()`: neighbour caught, no rescue).
 ## - `Rescue` (Interactable, S7) is enabled only while HELD; on completion the host emits `rescued(rescuer)`.
 ## - Host events also reach everyone via `Game.raise_session_event` (US-012 result is built from them): `player_held {peer, window}`,
-##   `player_caught {peer, by}` (by: &"owner" | &"chaser"), `player_rescued {peer, by}`.
+##   `player_caught {peer, by, lag_s?}` (by: &"owner" | &"chaser"), `player_rescued {peer, by}`.
+## - IS-057 (KR-049): `lag_s` = the staleness allowance (s, 2 decimals) of the decision that caught: the catch itself, or for a hold
+##   window that expired, the hold. Absent if the caller gave none (test hooks).
 ## - PULL is validated on the host: the rescuer cannot be the held player and must be free (held/caught are rejected).
 ## - The window counter runs on the host; a client counts `hold_left()` locally from the moment it sees HELD (display only).
 ## - IS-081 AC3: once the job result is out (`Game.heist_result()` not empty) the status is final on the host: no new hold or catch and
@@ -40,6 +42,8 @@ var hold_window: float = 0.0
 var _hold_left: float = 0.0
 var _times_held: int = 0
 var _caught_by: StringName = &""
+## IS-057: allowance of the last hold/catch decision (s; < 0 = none).
+var _lag_s: float = -1.0
 
 @onready var _rescue: Interactable = $Rescue
 
@@ -99,10 +103,12 @@ func times_held() -> int:
 	return _times_held
 
 
-## Host only: holds a free player for `window` s. False if not accepted.
-func host_hold(window: float) -> bool:
+## Host only: holds a free player for `window` s; `lag_s` = the decision's staleness allowance (IS-057; < 0 = none). False if not
+## accepted.
+func host_hold(window: float, lag_s: float = -1.0) -> bool:
 	if not _is_host() or state != State.FREE or _heist_over():
 		return false
+	_lag_s = lag_s
 	_times_held += 1
 	hold_window = maxf(window, 0.0)
 	_become(State.HELD)
@@ -110,10 +116,13 @@ func host_hold(window: float) -> bool:
 
 
 ## Host only: permanent catch; `by` is the catcher (S3 addendum: &"chaser" neighbour, &"owner" hold window expired).
-func host_catch(by: StringName = &"") -> bool:
+## `lag_s` (IS-057): the catch decision's allowance; < 0 keeps the hold's (window expiry) or none.
+func host_catch(by: StringName = &"", lag_s: float = -1.0) -> bool:
 	if not _is_host() or state == State.CAUGHT or _heist_over():
 		return false
 	_caught_by = by
+	if lag_s >= 0.0:
+		_lag_s = lag_s
 	_become(State.CAUGHT)
 	return true
 
@@ -145,7 +154,20 @@ func _become(value: int) -> void:
 		State.HELD:
 			_raise(&"player_held", {"peer": _peer(), "window": hold_window})
 		State.CAUGHT:
-			_raise(&"player_caught", {"peer": _peer(), "by": _caught_by})
+			_raise(&"player_caught", caught_data(_peer(), _caught_by, _lag_s))
+
+
+## `player_caught` payload: {peer, by} + `lag_s` (2 decimals) if an allowance was given (IS-057).
+static func caught_data(peer: int, by: StringName, lag_s: float) -> Dictionary:
+	var data: Dictionary = {"peer": peer, "by": by}
+	if lag_s >= 0.0:
+		data["lag_s"] = snappedf(lag_s, 0.01)
+	return data
+
+
+## IS-057: allowance of the last hold/catch decision (s; < 0 = none).
+func lag_s() -> float:
+	return _lag_s
 
 
 func _set_state(value: int) -> void:

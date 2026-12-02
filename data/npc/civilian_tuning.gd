@@ -49,8 +49,6 @@ extends Resource
 ## Hold/catch: reach (px) and uninterrupted contact time (s).
 @export_range(0.0, 256.0, 1.0, "suffix:px") var contact_reach: float = 0.0
 @export_range(0.0, 5.0, 0.05, "suffix:s") var contact_time: float = 0.0
-## ON-03: cap on leading the player position along velocity (s; limited by RTT/2).
-@export_range(0.0, 1.0, 0.01, "suffix:s") var lead_cap_sec: float = 0.0
 
 
 ## Core factor table; thresholds come from the perception tuning.

@@ -83,6 +83,7 @@ func setup(civilian: Civilian, civ_perception: Perception, civ_suspicion: Suspic
 	perception.set_hysteresis(civilian_tuning.hysteresis_angle_deg, civilian_tuning.hysteresis_range)
 	perception.factor_query = senses.factor_for
 	suspicion.innocent_decay_per_sec = civilian_tuning.innocent_decay_per_sec
+	suspicion.grace_query = senses.lag_pay  # IS-057 (KR-049): per-player staleness allowance
 	suspicion.threshold_reached.connect(_on_threshold)
 	agenda.finished.connect(_on_route_finished)
 	_was_inside = CivilianRules.is_inside(senses.zone_of(body.global_position))

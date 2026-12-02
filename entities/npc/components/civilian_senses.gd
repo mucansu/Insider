@@ -54,6 +54,8 @@ var loiter_query: Callable = Callable()
 var track_window_stare: bool = false
 ## Cover query `func(peer_id) -> bool` (test/diagnostics; replaces session events if given).
 var cover_query: Callable = Callable()
+## IS-057 (KR-049): staleness allowance / catch dead-reckoning rules (data/lag_tuning.tres).
+var lag: LagRules.Params = LagTuning.load_default().rules_params()
 
 var _level: Node = null
 var _zones: Dictionary = {}
@@ -347,14 +349,49 @@ static func position_of(target: Node2D) -> Vector2:
 	return target.global_position
 
 
-## ON-03: for contact decisions the position is advanced along velocity by min(RTT/2, cap) (on the host RTT is that peer's ping).
-func predicted(target: Node2D, cap_sec: float) -> Vector2:
+## IS-057: age of the host's newest position of that player (s): RTT/2 + time since the snapshot arrived (Player `since_snapshot`).
+func position_age(target: Node2D) -> float:
+	if target == null:
+		return 0.0
+	var since: Variant = target.call(&"since_snapshot") if target.has_method(&"since_snapshot") else 0.0
+	return LagRules.staleness(float(rtt_of(target.get_multiplayer_authority())), float(since))
+
+
+## IS-057 (KR-049): detection allowance in that peer's favour (s; suspicion `grace_query`); the minimum if the player is unknown.
+func lag_pay(peer_id: int) -> float:
+	return LagRules.pay(lag, position_age(player(peer_id)))
+
+
+## IS-057 (KR-049; ON-03): catch/hold contact position - the newest position led along the newest velocity by its age (at most
+## `lead_max`); the net position if a wall is in the way. INF without a target.
+func catch_spot(target: Node2D) -> Vector2:
 	if target == null:
 		return Vector2.INF
-	var vel: Variant = target.get(&"velocity")
+	var net_pos: Vector2 = position_of(target)
+	var vel: Variant = target.call(&"snapshot_velocity") if target.has_method(&"snapshot_velocity") else target.get(&"velocity")
 	var velocity: Vector2 = vel if vel is Vector2 else Vector2.ZERO
-	var rtt: int = rtt_of(target.get_multiplayer_authority())
-	return CivilianRules.predicted_position(position_of(target), velocity, float(rtt), cap_sec)
+	var led: Vector2 = LagRules.lead_position(lag, net_pos, velocity, position_age(target))
+	return LagRules.catch_position(net_pos, led, _wall_between(target, net_pos, led))
+
+
+## IS-057: records the hold/catch decision just made against `target` on its node (dump `player_states.<peer>.catch`).
+func note_catch(target: Node2D, spot: Vector2) -> void:
+	if target == null or not target.has_method(&"note_catch_decision"):
+		return
+	var age: float = position_age(target)
+	var vel: Variant = target.call(&"snapshot_velocity")
+	target.call(&"note_catch_decision", spot, position_of(target), age, LagRules.lead_time(lag, age), LagRules.pay(lag, age),
+		vel if vel is Vector2 else Vector2.ZERO)
+
+
+## Whether a wall (world layer) lies on the line from `from` to `to` (the target's own body excluded).
+func _wall_between(target: Node2D, from: Vector2, to: Vector2) -> bool:
+	if from.distance_squared_to(to) < 0.01 or not target.is_inside_tree():
+		return false
+	var query := PhysicsRayQueryParameters2D.create(from, to, PhysicsLayers.WORLD)
+	if target is CollisionObject2D:
+		query.exclude = [(target as CollisionObject2D).get_rid()]
+	return not target.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 
 ## RTT from the host to that peer (ms; 0 if unknown).
@@ -456,6 +493,7 @@ func detection_record(peer_id: int, obs: Perception.Observation, observer: Vecto
 		"t_question": t_question,
 		"t_detect": t_detect,
 		"rtt_ms": rtt_ms,
+		"lag_s": snappedf(lag_pay(peer_id), 0.01),
 		"band": -1,
 		"mode": -1,
 		"lit": true,

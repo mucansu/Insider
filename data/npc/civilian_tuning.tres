@@ -28,4 +28,3 @@ outside_stare_cap = 90.0
 bubble_hysteresis = 5.0
 contact_reach = 28.0
 contact_time = 0.5
-lead_cap_sec = 0.1

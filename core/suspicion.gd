@@ -10,6 +10,7 @@ extends RefCounted
 ## - Player-favouring slack (S2, GDD §12: the host sees the player at a ~100-175 ms old position): no fill in the first `grace` s of a sequence; on leaving line of sight the fill stops at once.
 ##   So a look shorter than `grace` leaves no trace, and the last ~0.2 s of a player hiding from the host's stale view never reaches detection. Continuously seen: detect = grace + MAX / fill
 ##   (sprinting, near band: 0.2 + 1.0 s; KR decision US-006 t2). During the slack the value neither fills nor decays.
+## - IS-057 (KR-049): the slack can be given per call (`grace` >= 0: that target's staleness allowance), else `params.grace`.
 ## - `step()` returns the threshold levels crossed upward this step in order (the component turns them into signals).
 
 ## Meter cap (GDD §6.1: 0-100).
@@ -40,13 +41,14 @@ var gap_for: float = 0.0
 
 
 ## Advances one step. If `fill_rate` > 0 the target counts as seen this step. Returns the levels crossed upward (ascending); level drops are not returned.
-func step(params: Params, fill_rate: float, delta: float) -> PackedInt32Array:
+## `grace` >= 0 replaces `params.grace` for this step (IS-057 per-player allowance).
+func step(params: Params, fill_rate: float, delta: float, grace: float = -1.0) -> PackedInt32Array:
 	var dt: float = maxf(delta, 0.0)
 	if fill_rate > 0.0:
 		gap_for = 0.0
 		var before: float = seen_for
 		seen_for += dt
-		var credited: float = seen_for - maxf(before, params.grace)
+		var credited: float = seen_for - maxf(before, grace if grace >= 0.0 else params.grace)
 		if credited > 0.0:
 			value += fill_rate * minf(credited, dt)
 	else:

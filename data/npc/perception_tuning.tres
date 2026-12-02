@@ -21,5 +21,4 @@ decay_per_sec = 20.0
 notice_threshold = 30.0
 investigate_threshold = 60.0
 detect_threshold = 100.0
-grace_sec = 0.2
 gap_tolerance_sec = 0.2

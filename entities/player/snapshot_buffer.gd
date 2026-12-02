@@ -12,6 +12,8 @@ extends RefCounted
 ## Why 30 Hz with a fixed 100 ms delay (US-015): the next snapshot after the drawn one must arrive within `delay`; with one lost packet the
 ## sender-time gap is 2 intervals (20 Hz: 100 ms = the whole buffer, any late jitter starves it; 30 Hz: 67 ms, ~33 ms jitter margin).
 ## Diagnostics: accepted snapshot count, sender-time span and the largest sender-time gap (`receive_rate`, `max_gap`).
+## IS-057: the newest accepted snapshot's local arrival time and its velocity (backward difference to the previous accepted one, on
+## the sender clock) feed the host's staleness allowance and catch dead reckoning (`since_arrival`, `latest_velocity`).
 
 ## Interpolated state.
 class Frame extends RefCounted:
@@ -42,6 +44,9 @@ const OFFSET_RESET_SEC := 0.5
 
 ## How far behind on the sender clock drawing happens (s).
 var delay: float = 0.1
+## IS-057: cap on `latest_velocity` (px/s; the player's top run speed, `PlayerTuning.sprint_speed` - the Player sets it; 0 = no cap).
+## A late packet pair with a short sender gap must not inflate the catch dead reckoning.
+var max_speed: float = 0.0
 
 var _frames: Array[Frame] = []
 var _offset: float = 0.0
@@ -51,6 +56,9 @@ var _accepted: int = 0
 var _first_time: float = 0.0
 var _last_time: float = 0.0
 var _max_gap: float = 0.0
+var _last_arrival: float = -1.0
+var _last_position: Vector2 = Vector2.ZERO
+var _latest_velocity: Vector2 = Vector2.ZERO
 
 
 func _init(delay_sec: float = 0.1) -> void:
@@ -74,10 +82,16 @@ func push(sender_time: float, local_time: float, position: Vector2, facing: Vect
 		_offset += (measured - _offset) * OFFSET_SMOOTHING
 	if _accepted == 0:
 		_first_time = sender_time
+		_latest_velocity = Vector2.ZERO
 	else:
 		_max_gap = maxf(_max_gap, sender_time - _last_time)
+		_latest_velocity = (position - _last_position) / (sender_time - _last_time)
+		if max_speed > 0.0:
+			_latest_velocity = _latest_velocity.limit_length(max_speed)
 	_accepted += 1
 	_last_time = sender_time
+	_last_position = position
+	_last_arrival = local_time
 	_frames.append(Frame.new(sender_time, position, facing, mode, Vector2.ZERO, look))
 	if _frames.size() > MAX_FRAMES:
 		_frames.pop_front()
@@ -130,6 +144,21 @@ func max_gap() -> float:
 	return _max_gap
 
 
+## IS-057: seconds from the newest accepted snapshot's arrival to `local_time` (0 before any data).
+func since_arrival(local_time: float) -> float:
+	return maxf(local_time - _last_arrival, 0.0) if _accepted > 0 else 0.0
+
+
+## IS-057: velocity at the newest accepted snapshot (px/s on the sender clock; ZERO with fewer than 2 snapshots).
+func latest_velocity() -> Vector2:
+	return _latest_velocity
+
+
+## Whether any snapshot was accepted.
+func has_data() -> bool:
+	return _accepted > 0
+
+
 func clear() -> void:
 	_frames.clear()
 	_has_offset = false
@@ -139,3 +168,6 @@ func clear() -> void:
 	_first_time = 0.0
 	_last_time = 0.0
 	_max_gap = 0.0
+	_last_arrival = -1.0
+	_last_position = Vector2.ZERO
+	_latest_velocity = Vector2.ZERO
