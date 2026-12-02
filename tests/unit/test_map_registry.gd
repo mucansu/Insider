@@ -4,7 +4,7 @@ extends TestCase
 ## (SessionScores.map_key) and a text row; no test arena / fixture. A switch to an unlisted path is refused on the host, and a
 ## client cannot switch at all (Net client state; nothing loads).
 
-const EXPECTED: Array[String] = ["res://levels/store_a.tscn", "res://levels/store_a_rush.tscn", "res://levels/store_b.tscn"]
+const EXPECTED: Array[String] = ["res://levels/store_a.tscn", "res://levels/store_a_rush.tscn", "res://levels/store_b.tscn", "res://levels/store_a_night.tscn"]
 
 
 func test_registry_lists_playable_shops_in_order() -> void:
@@ -41,7 +41,7 @@ func test_entries_are_levels_with_name_keys() -> void:
 func test_game_map_list_matches_registry() -> void:
 	var list: Array[Dictionary] = Game.map_list()
 	eq(list, MapRegistry.load_default().to_list())
-	eq(list.size(), 3)
+	eq(list.size(), 4)
 	eq(list[1], {"path": "res://levels/store_a_rush.tscn", "name_key": "MAP_STORE_A_RUSH"})
 	list[0]["path"] = "res://x.tscn"
 	eq(str(Game.map_list()[0]["path"]), EXPECTED[0], "kopya döner; kayıt değişmez")

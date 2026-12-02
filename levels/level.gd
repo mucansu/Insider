@@ -22,6 +22,11 @@ const _FOG := ^"Fog"
 
 
 func _ready() -> void:
+	ScreenFx.ensure()  # US-057: alert shake/vignette hook (any map)
+	if get_node_or_null("Markers/Night") != null and get_node_or_null("NightAmbience") == null:
+		var night: NightAmbience = NightAmbience.new()  # US-057: `Night` marker contract
+		add_child(night)
+		night.setup(self)
 	for problem: String in VenueTuning.errors(tuning_overrides):
 		push_error("Level %s tuning_overrides: %s" % [name, problem])
 
