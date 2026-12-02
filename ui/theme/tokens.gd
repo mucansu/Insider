@@ -98,6 +98,25 @@ const GAMEPLAY_CONE_WATCHED_ALPHA := 0.25
 const GAMEPLAY_CONE_EDGE_ALPHA := 0.35
 const GAMEPLAY_CONE_EDGE_WIDTH := 1.0
 
+# --- NPC costumes (US-058; GDD §14.1): NpcLooks builds the NPC puppet looks from these (identical in every tone) ---
+## Muted, desaturated cloth so NPCs never read as a player colour (scarf identity, PLAYER_COLORS).
+const NPC_SKIN: Array[Color] = [Color("#e8d5bf"), Color("#c9a27e"), Color("#8f6a4c")]
+const NPC_HAIR: Array[Color] = [Color("#2a2523"), Color("#5a3e2b"), Color("#8a8580"), Color("#a5844f")]
+const NPC_EYE := Color("#1b1d23")
+const NPC_BLUSH := Color(0.87, 0.47, 0.43, 0.22)
+const NPC_SHOE := Color("#121418")
+## Owner / clerk: off-white short-sleeved shirt + brown-gold apron (the owner's old accent identity).
+const NPC_OWNER_SHIRT := Color("#cfc9bb")
+const NPC_APRON := Color("#8c6a32")
+## Customer palettes (coat) and accessory colours (bag, hat, neck scarf).
+const NPC_CUSTOMER_COATS: Array[Color] = [Color("#6b5a3a"), Color("#4d5a3c"), Color("#6a3a3e"), Color("#3f4a5c")]
+const NPC_ACCESSORIES: Array[Color] = [Color("#a8743f"), Color("#7a2f2f"), Color("#c7b48a"), Color("#55606a")]
+## Passerby long coats.
+const NPC_PASSERBY_COATS: Array[Color] = [Color("#4a4540"), Color("#2f3440")]
+## Neighbour (chaser): tank top and slippers.
+const NPC_TANK_TOP := Color("#d6d3cc")
+const NPC_SLIPPER := Color("#4a5a70")
+
 ## Player colours, in join order (max 4 players).
 const PLAYER_COLORS: Array[Color] = [
 	Color("#4f9ddf"),

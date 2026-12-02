@@ -91,6 +91,12 @@ var held: bool = false
 var held_toward: Vector2 = Vector2.ZERO
 var stagger_age: float = -1.0
 var stagger_side: float = 1.0
+## US-058 outside pose (NPC states; players never set it): hand centres replacing the walk/idle hands (empty = none; the held pose
+## wins), extra lean (rad) and silhouette scale factor. `breathing` false = no idle breath (NPC under reduced motion).
+var pose_hands: PackedVector2Array = []
+var pose_lean_offset: float = 0.0
+var pose_squash: float = 1.0
+var breathing: bool = true
 ## Step landing and teleport counters (diagnostics/test).
 var footfalls: int = 0
 var rebuilds: int = 0
@@ -198,7 +204,7 @@ func is_staggering() -> bool:
 func pose_lean() -> float:
 	if held:
 		return PuppetHoldPose.held_lean(face_direction(), held_toward, clock, reduced_motion)
-	return PuppetHoldPose.stagger_lean(stagger_age, stagger_side, reduced_motion)
+	return PuppetHoldPose.stagger_lean(stagger_age, stagger_side, reduced_motion) + pose_lean_offset
 
 
 ## Hops if on the ground.
@@ -284,6 +290,8 @@ func foot_offsets() -> PackedVector2Array:
 func hand_offsets() -> PackedVector2Array:
 	if held:
 		return PuppetHoldPose.held_hands(face_direction(), held_toward, width, clock, reduced_motion)
+	if not pose_hands.is_empty():
+		return pose_hands
 	var m: float = _moving()
 	return PuppetBody.hands(face_direction(), phase, m, width, gait == Gait.SNEAK and m > IDLE_MOVING,
 		interacting, clock)
@@ -383,11 +391,12 @@ func _step(h: float, pos: Vector2) -> void:
 	var m: float = _moving()
 	var ex: float = _exaggeration()
 	var sq_target: float = PuppetBody.target_squash(tuning, gait, m, interacting, ex)
-	if m < IDLE_MOVING and tuning.breath_period > 0.0:
+	if m < IDLE_MOVING and tuning.breath_period > 0.0 and breathing:
 		sq_target += tuning.breath_amount * sin(clock * TAU / tuning.breath_period) * (1.0 - m / IDLE_MOVING)
 	sq_target -= maxf(0.0, accel.dot(face_direction())) * tuning.squash_accel_gain * ex  # takeoff dip
 	if held:
 		sq_target *= PuppetHoldPose.HELD_SQUASH
+	sq_target *= pose_squash
 	sq_target = clampf(sq_target, SQUASH_LIMITS.x, SQUASH_LIMITS.y)
 	squash.step(sq_target, tuning.spring_frequency, tuning.squash_damping, h)
 	lean.step(PuppetBody.target_lean(tuning, gait, velocity, accel, ex, reduced_motion),
