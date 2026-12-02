@@ -18,6 +18,11 @@ script = ExtResource("2_entry")
 level_path = "res://levels/store_b.tscn"
 name_key = "MAP_STORE_B"
 
+[sub_resource type="Resource" id="Resource_station_a"]
+script = ExtResource("2_entry")
+level_path = "res://levels/station_a.tscn"
+name_key = "MAP_STATION_A"
+
 [resource]
 script = ExtResource("1_reg")
-maps = Array[ExtResource("2_entry")]([SubResource("Resource_store_a"), SubResource("Resource_store_a_rush"), SubResource("Resource_store_b")])
+maps = Array[ExtResource("2_entry")]([SubResource("Resource_store_a"), SubResource("Resource_store_a_rush"), SubResource("Resource_store_b"), SubResource("Resource_station_a")])

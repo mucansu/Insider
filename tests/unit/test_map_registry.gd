@@ -4,7 +4,7 @@ extends TestCase
 ## (SessionScores.map_key) and a text row; no test arena / fixture. A switch to an unlisted path is refused on the host, and a
 ## client cannot switch at all (Net client state; nothing loads).
 
-const EXPECTED: Array[String] = ["res://levels/store_a.tscn", "res://levels/store_a_rush.tscn", "res://levels/store_b.tscn"]
+const EXPECTED: Array[String] = ["res://levels/store_a.tscn", "res://levels/store_a_rush.tscn", "res://levels/store_b.tscn", "res://levels/station_a.tscn"]
 
 
 func test_registry_lists_playable_shops_in_order() -> void:
