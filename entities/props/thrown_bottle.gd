@@ -69,6 +69,7 @@ func _process(delta: float) -> void:
 func _break() -> void:
 	_broken = true
 	global_position = to
+	ScreenFx.shake(2.0, 0.12)  # US-057 hook: a small kick on the shatter (no-op under reduced motion)
 	var reduced: bool = reduced_motion or GameSettings.reduced_motion()
 	var tone: Tone = ThemeTokens.tone()
 	var burst := CPUParticles2D.new()
