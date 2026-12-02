@@ -245,6 +245,7 @@ func setup(owner_body: CharacterBody2D, owner_perception: Perception, owner_susp
 	perception.factor_query = _factor_for
 	senses.track_window_stare = true  # US-044: window gazing only in the owner's context
 	suspicion.innocent_decay_per_sec = civilian_tuning.innocent_decay_per_sec
+	suspicion.grace_query = senses.lag_pay  # IS-057 (KR-049): per-player staleness allowance
 	suspicion.prep_open = true  # US-053 (KR-046): the owner's suspicion works in prep too
 	suspicion.threshold_reached.connect(_on_threshold)
 	# IS-106 (KR-037): a task's facing is a hint; at the spot the owner faces the adjacent shelf/counter/wall (no "faces west").

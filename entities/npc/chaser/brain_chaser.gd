@@ -2,7 +2,7 @@ class_name ChaserBrain
 extends Node
 ## Neighbour (chaser) brain (US-008 AC6/AC7; GDD §9.3; KR-019 K3). Host only; the Chaser root calls `step(delta)` each step and applies the
 ## desired velocity. States: RUN (runs where the shout came from) -> CHASE (nearest visible free or held player; 28 px + 0.5 s contact, player
-## position advanced with ON-03 -> permanent catch, no rescue) -> SEARCH (last seen position if no sight, 15 s) -> WAIT (waits at the front
+## position dead-reckoned (IS-057, ON-03) -> permanent catch, no rescue) -> SEARCH (last seen position if no sight, 15 s) -> WAIT (waits at the front
 ## door). Sight: no cone (looks at the target), line of sight (world + vision_block, windows pass) + range.
 ## US-043 additions: while the heist runs (cover tracked) the neighbour chases only players with broken cover - intact cover is a
 ## "customer-like" bystander (US-042). REDIRECT: `mislead(point, s)` -> MISLED (runs to the shown point, chases nobody), then SEARCH at that
@@ -122,16 +122,19 @@ func step(delta: float) -> Vector2:
 
 func _chase(peer: int, delta: float) -> Vector2:
 	var player: Node2D = _senses.player(peer)
-	var spot: Vector2 = _senses.predicted(player, civilian_tuning.lead_cap_sec)
+	var spot: Vector2 = _senses.catch_spot(player)  # IS-057: dead reckoning, wall fallback
 	var dist: float = _body.global_position.distance_to(spot)
 	_contact = CivilianRules.contact_step(_contact, dist, civilian_tuning.contact_reach, delta)
 	if _contact >= civilian_tuning.contact_time - 0.0001:
 		_contact = 0.0
-		if bool(player.call(&"host_catch", CATCHER)):
+		if bool(player.call(&"host_catch", CATCHER, _senses.lag_pay(peer))):
+			_senses.note_catch(player, spot)
 			catches.append(peer)
 		_target = 0
 		return Vector2.ZERO
-	_mover.move_to(_last_seen, tuning.speed, civilian_tuning.contact_reach * 0.5)
+	# IS-057: pursue the same dead-reckoned spot the contact is measured to (following the stale net position would park the
+	# chaser lead + reach/2 behind a fleeing player: past the reach at 300 ms, never a catch while the player moves).
+	_mover.move_to(spot if spot.is_finite() else _last_seen, tuning.speed, civilian_tuning.contact_reach * 0.5)
 	return _mover.desired_velocity(delta)
 
 

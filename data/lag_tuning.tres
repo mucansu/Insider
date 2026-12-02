@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="LagTuning" format=3]
+
+[ext_resource type="Script" path="res://data/lag_tuning.gd" id="1_lag"]
+
+[resource]
+script = ExtResource("1_lag")
+pay_min_sec = 0.2
+pay_margin_sec = 0.05
+pay_max_sec = 0.35
+lead_max_sec = 0.2

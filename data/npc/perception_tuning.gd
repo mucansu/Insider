@@ -34,7 +34,5 @@ extends Resource
 @export_range(0.0, 100.0, 1.0) var notice_threshold: float = 0.0
 @export_range(0.0, 100.0, 1.0) var investigate_threshold: float = 0.0
 @export_range(0.0, 100.0, 1.0) var detect_threshold: float = 0.0
-## Player-favouring slack (s; S2, GDD §12).
-@export_range(0.0, 2.0, 0.01, "suffix:s") var grace_sec: float = 0.0
 ## Short gap that does not break a seen sequence (s): sight loss shorter than this neither resets the slack nor starts decay.
 @export_range(0.0, 2.0, 0.01, "suffix:s") var gap_tolerance_sec: float = 0.0

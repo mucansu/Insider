@@ -199,15 +199,6 @@ func test_zone_lookup_and_rescue_rules() -> void:
 	eq(CivilianRules.contact_step(c, 28.5, 28.0, DT), 0.0, "menzilden çıkınca sıfır")
 
 
-## ON-03: on hold/catch the player's position is advanced along its velocity by min(RTT/2, 0.1 s).
-func test_contact_lead_prediction() -> void:
-	var v := Vector2(220, 0)
-	eq(CivilianRules.predicted_position(Vector2.ZERO, v, 0.0, 0.1), Vector2.ZERO, "host (RTT 0): ileri alma yok")
-	near(CivilianRules.predicted_position(Vector2.ZERO, v, 150.0, 0.1), Vector2(16.5, 0), 0.001, "150 ms: 75 ms ileri")
-	near(CivilianRules.predicted_position(Vector2.ZERO, v, 400.0, 0.1), Vector2(22, 0), 0.001, "tavan 0,1 sn")
-	eq(CivilianRules.predicted_position(Vector2(5, 5), Vector2.ZERO, 150.0, 0.1), Vector2(5, 5), "duran oyuncu")
-
-
 ## ON-04: the indicator reads the meter replicated on the client; "?" has hysteresis, "!" does not flicker under alarm lock.
 func test_bubble_thresholds_and_hysteresis() -> void:
 	_setup()

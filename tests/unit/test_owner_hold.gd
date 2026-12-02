@@ -1,8 +1,9 @@
 extends TestCase
 ## US-008 AC7 (+ ON-03, I3): owner HOLD (28 px + 0.5 s contact) -> player held (freezes, input cut, 6 s window) -> caught when the
 ## window ends; PULL (teammate within 32 px for 1 s, Interactable) -> both freed, owner STAGGERS exactly 2 s, rescuer gets suspicion 100;
-## if the same player is held a second time the window is 3 s. ON-03: in the contact decision the player position is advanced along
-## its velocity by min(RTT/2, 0.1 s) (in the fleeing player's favour); a variant that does not advance holds at the boundary (fails).
+## if the same player is held a second time the window is 3 s. ON-03 / IS-057: in the contact decision the player position is dead-reckoned
+## along its velocity by its age (RTT/2 + since the snapshot, at most 0.2 s; in the fleeing player's favour); a variant that does not
+## advance holds at the boundary (fails).
 ## Single process = host; NpcStage fixed step.
 
 const DT := 1.0 / 60.0
