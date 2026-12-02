@@ -12,6 +12,8 @@ extends Node2D
 ## NPC offering `report_suspicion` (the shop owner) is told the spot (the civilian witness path: suspicion + last seen position).
 ## DVR wipe (`wipe`): real cameras off for CameraRules.DVR_OFF_S, `records_wiped(peer)` (Game clears this job's camera recognitions),
 ## session event `camera_wiped` {"peer"}. Cameras detect nothing while the job is in prep (the DVR is prep-locked like other props).
+## US-059: `install` also installs the level's PoliceDispatch (`Level/Police`) when its police tuning is enabled; a sighting also tells
+## NPCs offering `report_camera_alarm(peer)` (the clerk reaches for the silent alarm).
 ## Dump "security" (S6): {"off_left", "cameras": {name: {"fake", "watch", "fill", "seen"}}, "sightings", "wipes"}.
 
 ## Host only: a camera recognised the player (once per sighting).
@@ -43,6 +45,7 @@ var wipes: int = 0
 static func install(level: Node) -> SecuritySystem:
 	if level == null or not level.has_method(&"marker_sequence") or level.has_node(NodePath(String(NODE_NAME))):
 		return null
+	PoliceDispatch.install(level)  # US-059: silent alarm / police car / patrol (only where the level's police tuning is enabled)
 	var real: Array[Node2D] = _markers(level, CAMERA_PREFIX)
 	var fakes: Array[Node2D] = _markers(level, FAKE_PREFIX)
 	var dvr_marker: Node2D = level.call(&"marker", DVR_MARKER) as Node2D
@@ -128,6 +131,8 @@ func report_sighting(camera: SecurityCamera, peer_id: int, where: Vector2) -> vo
 	for node: Node in npcs.find_children("*", "", true, false):
 		if node.has_method(&"report_suspicion"):
 			node.call(&"report_suspicion", peer_id, CameraRules.OWNER_REPORT_SUSPICION, where)
+		if node.has_method(&"report_camera_alarm"):
+			node.call(&"report_camera_alarm", peer_id)  # US-059: on a silent-alarm map the clerk reaches for the button
 
 
 ## Host: the DVR was used (recordings wiped; real cameras off).

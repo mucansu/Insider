@@ -30,6 +30,8 @@ var facing: Vector2 = Vector2.LEFT
 var bubble: int = CivilianRules.Bubble.ALARM
 ## Run target (spawn data; host).
 var goal: Vector2 = Vector2.INF
+## US-059: a police officer out of the police car (spawn data, every peer): same brain and catch rules, a PoliceBadge on top.
+var police: bool = false
 
 var _contact: NpcContact = null
 
@@ -45,6 +47,8 @@ func _ready() -> void:
 	tuning = VenueTuning.of(self, VenueTuning.CHASER, tuning) as ChaserTuning
 	civilian_tuning = VenueTuning.of(self, VenueTuning.CIVILIAN, civilian_tuning) as CivilianTuning
 	net_position = position
+	if police:
+		PoliceBadge.attach(self)  # US-059: visual only
 	_contact = NpcContact.attach(self, true, _perception, Callable(), _on_pushed)
 	StoreOwner.setup_misdirect_item(_misdirect,
 		VenueTuning.of(self, VenueTuning.STORE_TOOLS, StoreToolsTuning.load_default()) as StoreToolsTuning)

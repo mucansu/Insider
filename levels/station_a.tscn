@@ -159,6 +159,9 @@ tuning_overrides = {
 "neighbour_delay_sec": 7.0,
 "shout_radius": 640.0
 },
+"police": {
+"enabled": true
+},
 "population": {
 "convert_radius": 640.0
 }
@@ -571,6 +574,21 @@ position = Vector2(1168, 560)
 
 [node name="Bottle3" type="Marker2D" parent="Markers" unique_id=1551424970]
 position = Vector2(208, 496)
+
+[node name="PoliceRoute1" type="Marker2D" parent="Markers" unique_id=313712719]
+position = Vector2(80, 48)
+
+[node name="PoliceRoute2" type="Marker2D" parent="Markers" unique_id=294880181]
+position = Vector2(80, 592)
+
+[node name="PoliceRoute3" type="Marker2D" parent="Markers" unique_id=1373944036]
+position = Vector2(80, 816)
+
+[node name="PoliceRoute4" type="Marker2D" parent="Markers" unique_id=1680081540]
+position = Vector2(1424, 816)
+
+[node name="PolicePark" type="Marker2D" parent="Markers" unique_id=1643258323]
+position = Vector2(720, 592)
 
 [node name="Zones" type="Node2D" parent="." unique_id=1121971221]
 

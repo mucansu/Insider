@@ -71,6 +71,10 @@ signal owner_noticed_prep(peer_id: int)
 ## Host only (US-053): the owner recognised the player in prep (OwnerBrain.peer_prep_recognized relay); Game records it (once per
 ## player per prep) and tells that player.
 signal prep_recognized(peer_id: int)
+## US-059 (every peer; silent alarm map): the clerk reaches for the button (telegraph starts), stopped (shove / lost sight), pressed.
+signal owner_reach(peer_id: int)
+signal owner_reach_stop(peer_id: int)
+signal owner_alarm_pressed(peer_id: int)
 
 const OWNER_TUNING_PATH := "res://data/npc/owner_tuning.tres"
 const CIVILIAN_TUNING_PATH := "res://data/npc/civilian_tuning.tres"
@@ -79,7 +83,8 @@ const EVENT_KINDS: Array[StringName] = [&"owner_question", &"owner_shrug", &"own
 	&"owner_stagger", &"owner_discover_register", &"owner_discover_cash", &"owner_serve", &"owner_talk",
 	&"owner_sent", &"owner_listen", &"owner_again", &"owner_phone_found", &"owner_loiter", &"owner_soothe_refused",
 	&"owner_misdirect", &"owner_question_window", &"owner_order_ready", &"owner_order_unpaid", &"owner_no_money",
-	&"owner_question_search", &"owner_recognize", &"owner_noticed_prep"]
+	&"owner_question_search", &"owner_recognize", &"owner_noticed_prep", &"owner_reach", &"owner_reach_stop",
+	&"owner_alarm_pressed"]
 ## Prompt key of the REDIRECT component, required tag (player's cover intact; Player.interaction_tags) and session
 ## event (HUD text EVENT_MISDIRECT).
 const MISDIRECT_ACTION_KEY := "INTERACT_MISDIRECT"
@@ -164,8 +169,11 @@ func _ready() -> void:
 	_rules = civilian_tuning.rules_params(_perception.tuning)
 	_contact = NpcContact.attach(self, false, _perception, report_suspicion, _on_pushed)
 	var visual: Node2D = get_node_or_null(^"Visual") as Node2D
+	var police: PoliceTuning = VenueTuning.of(self, VenueTuning.POLICE) as PoliceTuning  # US-059: silent alarm map?
 	if visual != null:
 		TaskGlyph.attach(visual, self)  # IS-096: task glyph from replicated state (visual only)
+		if police != null and police.enabled:
+			AlarmTelegraph.attach(visual, self, police.reach_sec)  # US-059: reach telegraph (visual only, from events)
 	net_position = position
 	facing = _perception.facing
 	net_facing = facing
@@ -185,6 +193,8 @@ func _ready() -> void:
 		_brain.peer_social_action.connect(social_action.emit)  # US-048: renamed like `recognized` (was counted twice by Game)
 		_brain.peer_recognized.connect(recognized.emit)  # US-048: not `recognized` (Game connects every NPC node with that signal: counted twice)
 		_brain.peer_prep_recognized.connect(prep_recognized.emit)  # US-053: same relay rule
+		_brain.police = police  # US-059: before setup (the reach is made there)
+		_brain.silent_alarm_pressed.connect(_on_silent_alarm)
 		_brain.setup(self, _perception, _suspicion, _agenda, _mover, _senses)
 		_bind_hearing()
 	if not Args.dump_path.is_empty():
@@ -259,6 +269,17 @@ func report_suspicion(peer_id: int, delta: float, where: Vector2 = Vector2.INF) 
 	_suspicion.apply_delta(peer_id, _brain.capped_gain(peer_id, delta))
 	if where.is_finite():
 		_suspicion.hint_position(peer_id, where)
+
+
+## Host API (US-059): a security camera saw `peer_id` in the act; on a silent alarm map the clerk reaches for the button.
+func report_camera_alarm(peer_id: int) -> void:
+	if _is_host() and active and peer_id != 0:
+		_brain.camera_alarm(peer_id)
+
+
+## Host (US-059): the button was pressed -> the level's police dispatch starts the countdown.
+func _on_silent_alarm(peer_id: int) -> void:
+	PoliceDispatch.request(_level(), &"button", peer_id)
 
 
 ## Host API (US-016): customer in the queue (true if accepted; also true for the same customer's ongoing service).
@@ -547,6 +568,9 @@ func dump_state() -> Dictionary:
 		out["recognition_greets"] = _brain.recognition.greets.duplicate(true) if _brain.recognition != null else []  # US-052
 		out["prep_detections"] = _brain.prep_detections.duplicate(true)  # US-053 {peer, t}
 		out["prep_watch"] = _brain.prep_watch_peer()
+		if _brain.reach != null:  # US-059 silent alarm
+			out["reach"] = {"active": _brain.reach.active(), "pressed": _brain.reach.pressed, "stops": _brain.reach.stops,
+				"progress": snappedf(_brain.reach.progress(), 0.01)}
 		out["log"] = _brain.event_log.rows()  # IS-081: event log (OwnerLog; refers to the records above by index)
 		out["log_dropped"] = _brain.event_log.dropped
 	return out

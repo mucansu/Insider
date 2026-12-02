@@ -5,6 +5,7 @@
 ; Counter T C R T (31-34,5) in the north of the shop facing south; clerk K behind R; staff side closed to the west by a partition (28,3-5), entered at (29-30,5). Back room (x36-40,rows 3-8): safe V, cash M (40,8) behind crate G (39,7), DVR s, inner door D (35,4).
 ; Annex (35-40, rows 10-14) = storage/toilet side: cooler I (40,10-12), boxes G, side window (37-39,15). Windows: west (24,4-6),(24,12-13), south (26-29,15),(37-39,15).
 ; Contract markers for parallel packages: Night, Lamp1-6, Glow1-3, Camera1/2, CameraFake1, Dvr, Bottle1-3 (markers only; code elsewhere).
+; US-059 police: PoliceRoute1-4 street route (north end of the west street -> south road -> east end; the patrol drives it all, the responding car PoliceRoute1-2 then PolicePark), PolicePark (car stops, officers get out).
 ; Marker line: @ <letter> <Marker name> <floor char>; Spawn* go to SpawnPoints. Zone line: = <letter> <Zone name> <floor char>; unpainted: = <Zone name> <col> <row> <w> <h>.
 @ F FrontDoor +
 @ B BackDoor +
@@ -63,6 +64,11 @@
 @ t Bottle1 ,
 @ v Bottle2 ,
 @ & Bottle3 ,
+@ ! PoliceRoute1 _
+@ ? PoliceRoute2 _
+@ $ PoliceRoute3 _
+@ ( PoliceRoute4 _
+@ ) PolicePark `
 = X EscapeZone _
 = CustomerArea 25 3 3 12
 = CustomerArea 28 6 7 9
@@ -70,7 +76,7 @@
 = StaffArea 29 3 6 3
 = Backroom 36 3 5 6
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%___`````````````````,,,``````````````````,,,%
+%_!_`````````````````,,,``````````````````,,,%
 %___``a``````````````,,,##################,,,%
 %___`7```````````````,,,#...#P.....#:V:::#,**%
 %___`````````````````,,,w.H.#....K.D:::::#Y**%
@@ -87,13 +93,13 @@
 %___``&```````--^^6-`,,,##wwww#######www##,,,%
 %___``````````--^^--`,,9`,,h,,,,,,,,,,i,,,,,,%
 %___``````````#----#`````,,,,,,,,,,,v,,,,,,,,%
-%___``````````````````````````````````````,,,%
+%_?_``````````````````)```````````````````,,,%
 %___`|||||||``````````````````````````````,,,%
 %___`||~~~~|`````````````|||||||``````````,,,%
 %___`||~~~~|`````````````|||||||``````````,,,%
 %___`8c|||||`````````````|~~~~||``````````,,,%
 %___`|||||||````````d````|~~~~||``e```````,,,%
 %___`````````````````````|||||||``````````,,,%
-%_____________________________________XXXXXX_%
+%_$___________________________________XXXXXX(%
 %_____________________________________XXXEXX_%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
