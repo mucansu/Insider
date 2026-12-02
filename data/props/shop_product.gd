@@ -23,6 +23,8 @@ const DIR := "res://data/props/products/"
 @export var resets_loiter: bool = false
 ## Heavy (damacana): the carrier is locked to walking and register/bag prompts are hidden until it is dropped.
 @export var heavy: bool = false
+## US-056: can be thrown from the hand (right mouse / RB; PlayerThrow): a glass bottle (cola, the free empty bottle).
+@export var throwable: bool = false
 
 static var _cache: Dictionary = {}
 

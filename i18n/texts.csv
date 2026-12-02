@@ -330,3 +330,5 @@ MENU_PACK_LOG,Logu paketle,Pack the log
 HUD_REPORT_SAVED_ELSEWHERE,Rapor kaydedildi (exe yanına yazılamadı): %s,Report saved (not next to the exe): %s
 MAP_STATION_A,Benzinlik (gece),Gas station (night)
 MAP_STORE_A_NIGHT,Bakkal (gece),Corner shop (night)
+INTERACT_TAKE_BOTTLE,Şişe al,Take the bottle
+HINT_THROW,[Sağ tık] Fırlat,[Right click] Throw

@@ -11,3 +11,4 @@ take_sec = 0.5
 drop_noise_px = 160.0
 drop_kind = &"bottle"
 breaks = true
+throwable = true

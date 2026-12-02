@@ -43,6 +43,8 @@ extends CharacterBody2D
 ## Hand (US-045, KR-038): `Status/Hand` (PlayerHand, host-authoritative) holds at most one shop product; the player only reads it
 ## (`hand()`, `interaction_tags` adds `holding`/`heavy`; `free_hands` also needs no heavy product). A heavy product (damacana) locks the
 ## local copy to walking: sprint/sneak input is ignored while it is held.
+## Throw (US-056): `Status/Throw` (PlayerThrow) aims while `throw` (right mouse / RB) is held with a throwable product and asks the host
+## on release; the host validates, flies the bottle on every peer and breaks it with a distraction noise. `Visual/ThrowAim` draws the arc.
 
 signal identity_changed()
 ## Nearby interactable target changed (empty string = none); local player only (S7).
@@ -119,6 +121,7 @@ var _probe := CatchProbe.new()
 @onready var _body_shape: CollisionShape2D = $CollisionShape2D
 @onready var _interaction: PlayerInteraction = $PlayerInteraction
 @onready var _status: PlayerStatus = $Status
+@onready var _throw: PlayerThrow = $Status/Throw
 
 
 func _ready() -> void:
@@ -178,6 +181,9 @@ func _physics_process(delta: float) -> void:
 		_emit_step_noise(delta)
 		_interaction.tick(delta, free and _input.is_held(INTERACT_ACTION), global_position, peer_id(),
 			interaction_tags(), free and _input.is_held(ALT_INTERACT_ACTION))
+		if _throw != null:  # US-056: hold to aim, release to throw (host decides)
+			_throw.tick(delta, free and not _interacting and _input.is_held(PlayerThrow.THROW_ACTION), global_position, look_dir,
+				_input.aim_point())
 	if _track_walls and overlaps_world():
 		_wall_frames += 1
 	if _local and _track_walls:

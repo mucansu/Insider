@@ -102,6 +102,24 @@ func host_drop() -> bool:
 	return true
 
 
+## Whether the held product can be thrown (US-056: glass bottle).
+func is_throwable() -> bool:
+	var p: ShopProduct = product()
+	return p != null and p.throwable
+
+
+## Host only (US-056): the held product leaves the hand without a drop noise (it is thrown; the landing makes the sound). Returns the
+## product id (&"" if the hand was empty).
+func host_consume() -> StringName:
+	if not _is_host() or not is_holding():
+		return &""
+	var was: StringName = item
+	item = &""
+	paid = false
+	_note(&"dropped")
+	return was
+
+
 ## Dump fields (S6 "shop" held map): "<item>" / "<item>:paid", "" if empty.
 func dump_value() -> String:
 	if not is_holding():

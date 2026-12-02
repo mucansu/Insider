@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://entities/player/held_item_visual.gd" id="9_held"]
 [ext_resource type="Script" path="res://entities/fx/footstep_emitter.gd" id="10_steps"]
 [ext_resource type="Script" path="res://entities/fx/soundscape.gd" id="11_scape"]
+[ext_resource type="Script" path="res://entities/player/player_throw.gd" id="12_throw"]
+[ext_resource type="Script" path="res://entities/player/throw_aim_visual.gd" id="13_aim"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_26q78"]
 radius = 12.0
@@ -61,6 +63,9 @@ script = ExtResource("8_hand")
 [node name="Drop" type="Area2D" parent="Status/Hand"]
 script = ExtResource("7_int")
 
+[node name="Throw" type="Node" parent="Status"]
+script = ExtResource("12_throw")
+
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=1614282656]
 replication_config = SubResource("SceneReplicationConfig_bectd")
 
@@ -71,6 +76,9 @@ script = ExtResource("4_qiwj3")
 
 [node name="HeldItem" type="Node2D" parent="Visual"]
 script = ExtResource("9_held")
+
+[node name="ThrowAim" type="Node2D" parent="Visual"]
+script = ExtResource("13_aim")
 
 [node name="NameLabel" type="Label" parent="Visual" unique_id=1860742169]
 auto_translate_mode = 2
