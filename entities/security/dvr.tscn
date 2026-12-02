@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://entities/security/dvr.gd" id="1_dvr"]
+[ext_resource type="Script" path="res://entities/props/interactable.gd" id="2_int"]
+
+[node name="Dvr" type="Node2D"]
+script = ExtResource("1_dvr")
+
+[node name="Wipe" type="Area2D" parent="."]
+script = ExtResource("2_int")
+action_key = "INTERACT_DVR_WIPE"
+hold_time = 4.0
+interact_range = 40.0

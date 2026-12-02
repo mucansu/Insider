@@ -332,3 +332,7 @@ MAP_STATION_A,Benzinlik (gece),Gas station (night)
 MAP_STORE_A_NIGHT,Bakkal (gece),Corner shop (night)
 INTERACT_TAKE_BOTTLE,Şişe al,Take the bottle
 HINT_THROW,[Sağ tık] Fırlat,[Right click] Throw
+EVENT_CAMERA_SAW,Kamera gördü: {name}!,The camera saw {name}!
+EVENT_CAMERA_SAW_SELF,Kamera seni gördü!,The camera saw you!
+EVENT_CAMERA_WIPED,Kayıt silindi — kameralar {seconds} sn kapalı,Recording wiped — cameras off for {seconds} s
+INTERACT_DVR_WIPE,Kaydı sil,Wipe the recording

@@ -1288,8 +1288,12 @@ func _heist_on_level_loaded(level: Node) -> void:
 	_heist_bag_carrier.clear()
 	_heist_cash_items.clear()
 	var lvl: Level = level as Level
+	var security: Node = _security_install(level)  # US-055: cameras/DVR from the level's markers (every peer)
 	if lvl == null or lvl.zone(HEIST_ESCAPE_ZONE) == null:
 		return
+	if security != null:
+		security.connect(&"camera_recognized", _heist_on_camera_recognized)
+		security.connect(&"records_wiped", _heist_on_records_wiped)
 	_heist = HeistRules.Tracker.new()
 	_heist.disarm_escape()  # KR-045 addendum (IS-114): the zone counts only after someone has left it
 	var tuning: HeistTuning = HeistTuning.load_default()
@@ -1434,6 +1438,28 @@ func _heist_on_social(peer_id: int, _kind: StringName) -> void:
 func _heist_on_recognized(peer_id: int) -> void:
 	if _heist_running() and _has_host_authority():
 		_heist.note_recognized(peer_id)
+
+
+## US-055: security set-up script (entities/security; loaded from its path string, duck typing - §6 like HEIST_START_SCRIPT).
+const SECURITY_SCRIPT := "res://entities/security/security_system.gd"
+
+
+## US-055 (every peer): `SecuritySystem.install(level)` -> `Level/Security`, or null when the level has no security markers.
+func _security_install(level: Node) -> Node:
+	var script: GDScript = load(SECURITY_SCRIPT) as GDScript
+	return script.call(&"install", level) as Node if script != null and level != null else null
+
+
+## US-055 (host): a security camera saw the player in the act -> recognised this job (once per player; `recognized` +1).
+func _heist_on_camera_recognized(peer_id: int) -> void:
+	if _heist_running() and _has_host_authority():
+		_heist.note_camera_recognized(peer_id)
+
+
+## US-055 (host): the DVR was wiped -> this job's camera recognitions are gone.
+func _heist_on_records_wiped(_peer_id: int) -> void:
+	if _heist != null and _has_host_authority():
+		_heist.wipe_camera_records()
 
 
 ## US-053 (host): the owner recognised a player in prep -> `recognized` +1 in this job's result (once per player per prep) and only
@@ -1734,6 +1760,7 @@ func _heist_dump() -> Dictionary:
 		"events_shared": _events_shared(),  # IS-102
 		"recognized": _heist_recognized_dump(),
 		"prep_recognized": _heist_prep_recognized_dump(),  # US-053
+		"camera_recognized": _heist_camera_recognized_dump(),  # US-055
 		"session_heat": _session_heat_ledger.heat,  # US-052
 		"recognized_session": _session_heat_ledger.recognized_dump(),
 	}
@@ -1745,6 +1772,15 @@ func _heist_recognized_dump() -> Dictionary:
 	if _heist != null:
 		for peer: Variant in _heist.recognized_extra:
 			out[str(int(peer))] = int(_heist.recognized_extra[peer])
+	return out
+
+
+## Dump (US-055): players a security camera recognised this job (peer strings; host; empty on a client or after a DVR wipe).
+func _heist_camera_recognized_dump() -> Array:
+	var out: Array = []
+	if _heist != null:
+		for peer: Variant in _heist.camera_recognized:
+			out.append(str(int(peer)))
 	return out
 
 

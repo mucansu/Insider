@@ -137,6 +137,15 @@ position = Vector2(144, 48)
 [node name="ShelfProp1" type="Marker2D" parent="Markers" unique_id=2021456193]
 position = Vector2(272, 208)
 
+[node name="Camera1" type="Marker2D" parent="Markers" unique_id=552410169]
+position = Vector2(560, 112)
+
+[node name="CameraFake1" type="Marker2D" parent="Markers" unique_id=1462273247]
+position = Vector2(240, 112)
+
+[node name="Dvr" type="Marker2D" parent="Markers" unique_id=1065679656]
+position = Vector2(144, 112)
+
 [node name="Zones" type="Node2D" parent="." unique_id=1616588774]
 
 [node name="EscapeZone" type="Area2D" parent="Zones" unique_id=537712261]

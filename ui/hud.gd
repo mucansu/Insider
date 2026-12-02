@@ -58,7 +58,7 @@ const INTERACT_ACTION := &"interact"
 const ALT_ACTION := &"intimidate"
 ## IS-110 (GB-12): own-screen variants of player events (the held/caught player reads "you", not their own name).
 const SELF_EVENT_KEYS := {&"player_held": "EVENT_PLAYER_HELD_SELF", &"player_caught": "EVENT_PLAYER_CAUGHT_SELF",
-	&"player_joined": "EVENT_PLAYER_JOINED_SELF"}
+	&"player_joined": "EVENT_PLAYER_JOINED_SELF", &"camera_saw": "EVENT_CAMERA_SAW_SELF"}
 ## US-031b: events not shown on the host's own screen (the host made the change): the next level's vision mode took effect.
 const CLIENT_ONLY_EVENTS: Array[StringName] = [&"vision_mode_changed"]
 ## US-031b: `vision_mode_changed` {"mode": int} enters the text as {mode} = the mode's menu name (MainMenu.VISION_KEYS).
