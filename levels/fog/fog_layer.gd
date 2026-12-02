@@ -85,6 +85,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	if "--no-fog" in OS.get_cmdline_user_args():  # dev only (KR-050): inspect a whole map without the vision fog
+		visible = false
 	if tuning == null:
 		tuning = load(VisionTuning.PATH) as VisionTuning
 	_grid.params = params_for(tuning, tuning.default_mode)

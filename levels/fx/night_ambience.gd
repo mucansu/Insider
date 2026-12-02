@@ -6,20 +6,22 @@ extends Node2D
 ## player. No shadows (GL Compatibility, cheap). HUD/UI are CanvasLayers and unaffected. Rain: `NightRain` (reduced motion = off).
 ## Colours are local night constants (not tone-dependent; GAMEPLAY_* style).
 
-const NIGHT_TONE := Color(0.30, 0.36, 0.60)
+const NIGHT_TONE := Color(0.50, 0.56, 0.86)
 const LAMP_COLOR := Color(0.80, 0.88, 1.0)
 const GLOW_COLOR := Color(1.0, 0.76, 0.32)
 const WINDOW_COLOR := Color(1.0, 0.82, 0.5)
 const PLAYER_COLOR := Color(0.95, 0.92, 0.85)
-const LAMP_RADIUS := 260.0
-const GLOW_RADIUS := 140.0
+const LAMP_RADIUS := 320.0
+const GLOW_RADIUS := 180.0
 const WINDOW_RADIUS := 90.0
-const PLAYER_RADIUS := 110.0
+const PLAYER_RADIUS := 160.0
 const TEX_SIZE := 256
-const LAMP_ENERGY := 1.35
+const LAMP_ENERGY := 1.2
 const GLOW_ENERGY := 1.15
 const WINDOW_ENERGY := 0.5
-const PLAYER_ENERGY := 0.7
+const PLAYER_ENERGY := 0.55
+## Additive haze drawn on top of every pool: lights multiply the (dark noir) floor colours, so without it a pool barely reads.
+const HAZE_ALPHA := 0.12
 const PLAYER_LIGHT := &"NightPlayerLight"
 
 static var _tex: GradientTexture2D = null
@@ -56,6 +58,18 @@ static func make_light(color: Color, radius: float, energy: float) -> PointLight
 	l.energy = energy
 	l.shadow_enabled = false
 	return l
+
+
+## Additive glow sprite (same falloff): makes the pool visible on dark ground.
+static func make_haze(color: Color, radius: float, alpha: float = HAZE_ALPHA) -> Sprite2D:
+	var s: Sprite2D = Sprite2D.new()
+	s.texture = glow_texture()
+	s.scale = Vector2.ONE * (radius * 2.0 / float(TEX_SIZE))
+	var m: CanvasItemMaterial = CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	s.material = m
+	s.modulate = Color(color.r, color.g, color.b, alpha)
+	return s
 
 
 ## Low graphics (`--low-gfx`): every other lamp and the window spill are dropped, less rain.
@@ -106,6 +120,10 @@ func _add_light(at: Node2D, color: Color, radius: float, energy: float) -> Point
 	l.position = to_local(at.global_position)
 	add_child(l)
 	_lights.append(l)
+	var haze: Sprite2D = make_haze(color, radius)
+	haze.name = "Haze_" + String(at.name)
+	haze.position = l.position
+	add_child(haze)
 	return l
 
 
