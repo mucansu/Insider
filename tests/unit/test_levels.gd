@@ -366,12 +366,18 @@ func test_level_palette_comes_from_tone() -> void:
 		LevelLayout.Kind.WALL: "level_wall_color", LevelLayout.Kind.WINDOW: "wall_color",
 		LevelLayout.Kind.SHELF: "level_shelf_color", LevelLayout.Kind.COUNTER: "level_counter_color",
 		LevelLayout.Kind.COOLER: "level_shelf_color", LevelLayout.Kind.CRATE: "level_counter_color",
+		LevelLayout.Kind.PUMP: "level_counter_color", LevelLayout.Kind.CAR: "level_shelf_color",
+		LevelLayout.Kind.DUMPSTER: "level_shelf_color", LevelLayout.Kind.ASPHALT: "level_street_color",
+		LevelLayout.Kind.STALL: "level_street_color", LevelLayout.Kind.CANOPY: "level_street_color",
 	}
 	var edge: Dictionary = {
 		LevelLayout.Kind.BOUND: "wall_color", LevelLayout.Kind.SIDEWALK: "wall_color",
 		LevelLayout.Kind.WALL: "level_wall_edge_color", LevelLayout.Kind.WINDOW: "level_glass_color",
 		LevelLayout.Kind.SHELF: "level_shelf_edge_color", LevelLayout.Kind.COUNTER: "level_counter_edge_color",
 		LevelLayout.Kind.COOLER: "level_glass_color", LevelLayout.Kind.CRATE: "level_counter_edge_color",
+		LevelLayout.Kind.PUMP: "level_counter_edge_color", LevelLayout.Kind.CAR: "level_wall_edge_color",
+		LevelLayout.Kind.DUMPSTER: "level_shelf_edge_color", LevelLayout.Kind.STALL: "level_wall_edge_color",
+		LevelLayout.Kind.CANOPY: "level_wall_edge_color",
 	}
 	eq(fill.size(), LevelLayout.Kind.size(), "her karo türünün dolgu rengi tanımlı")
 	# Another tone changes the level colours too: colours are read from the active tone at draw time.

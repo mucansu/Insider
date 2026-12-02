@@ -33,6 +33,7 @@ const LEVEL_SCRIPT := preload("res://levels/level.gd")
 const SOLID_ORDER: Array[LevelLayout.Kind] = [
 	LevelLayout.Kind.BOUND, LevelLayout.Kind.WALL, LevelLayout.Kind.WINDOW,
 	LevelLayout.Kind.SHELF, LevelLayout.Kind.COUNTER, LevelLayout.Kind.COOLER, LevelLayout.Kind.CRATE,
+	LevelLayout.Kind.PUMP, LevelLayout.Kind.CAR, LevelLayout.Kind.DUMPSTER,
 ]
 
 
