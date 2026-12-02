@@ -18,6 +18,14 @@ extends Node2D
 ## Spring door (IS-108, KR-039): with `autoclose_sec` > 0 (set by the owner's senses for the back-bell door from
 ## `OwnerTuning.back_door_autoclose_sec`) the host closes an open door by itself once nobody has been in the leaf for that long - the NPC
 ## close path (peer 0: no bell, the usual door sound). Dump `autocloses`.
+## Lock (US-060, KR-050): a door named in `data/lock_tuning.tres` (`door_tiers`, e.g. BackDoor = tier 1) starts locked on the host when
+## `LockpickRules.active` (normal human run; off in unit tests and bot processes, so net scenarios keep the instant door). While locked and
+## closed the E prompt is the lock-pick text and the hold is `auto_open_sec` (the slow fallback: just waiting also opens it); meanwhile the
+## picker plays the pin mini game (`LockpickGauge`, second action Q / X): the client reports each attempt (`report_pick`), the host checks
+## holder/order/pacing (`host_pick`, LockpickRules.check_report), counts `pins` (replicated, other players see the progress), makes the
+## rattle noise on a miss and completes the interaction when every pin is seated. A completed player interaction clears `locked` for good
+## (the door then opens like any other). NPCs (peer 0) pass a locked door (`Interactable.npc_ignores_hold`); their open/close keeps the lock.
+## Dump "lock": {tier, locked, pins, picks, misses}.
 
 const DEF_PATH := "res://data/props/door.tres"
 ## Physics layer of bodies that block closing: players (architecture §4, layer 2).
@@ -33,6 +41,12 @@ const NPC_LAYERS := PhysicsLayers.NPCS
 var changed_at: float = 0.0
 ## Host: spring close delay (s; 0 = stays open). IS-108.
 var autoclose_sec: float = 0.0
+## US-060: lock tier from `LockTuning.door_tiers` by node name (every peer; 0 = this door has no lock), replicated lock state and the pins
+## seated so far (host writes; the lock-pick gauge reads them on every peer).
+var lock_tier: int = 0
+@export var locked: bool = false:
+	set = _set_locked
+@export var pins: int = 0
 
 var _flips: int = 0
 ## True while host_close_by_npc runs: NPC completion (peer 0) may close.
@@ -41,6 +55,12 @@ var _start_open: bool = false
 var _seen_at: float = -1.0
 var _open_idle: float = 0.0
 var _autocloses: int = 0
+## Lock-pick host state: who the host last saw holding the lock, time of the last report/grab (s, monotonic), counters (dump).
+var _lock_seen_busy: int = 0
+var _last_report_at: float = 0.0
+var _picks: int = 0
+var _misses: int = 0
+var _lock_tuning: LockTuning = null
 
 @onready var _interactable: Interactable = $Interactable
 @onready var _shape: CollisionShape2D = $Body/CollisionShape2D
@@ -55,6 +75,9 @@ func _ready() -> void:
 	_interactable.requirement = def.requirement
 	_interactable.completed.connect(_on_completed)
 	_interactable.start_blocker = is_closing_blocked
+	_interactable.npc_ignores_hold = true  # US-060: NPCs have the key (a locked door has a player hold time)
+	_interactable.cancelled.connect(_on_cancelled)
+	_setup_lock()
 	_start_open = is_open
 	SfxEmitter.of(self)  # IS-024: create the player up front so the first sync (baseline state) stays silent
 	_apply(false)
@@ -64,6 +87,93 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	step_autoclose(delta)
+	track_lock_holder()
+
+
+## US-060: lock tier by name; on the host a listed door starts locked when the mini game is on; a gauge child (view) for doors with a lock.
+func _setup_lock() -> void:
+	_lock_tuning = LockTuning.load_default()
+	lock_tier = _lock_tuning.tier_of(String(name))
+	if lock_tier <= 0:
+		return
+	if LockpickRules.active and _is_host() and not is_open:
+		locked = true
+	var gauge := LockpickGauge.new()
+	gauge.name = "LockGauge"
+	add_child(gauge)
+
+
+## Host: the lock grab/release is noticed here (no Interactable "started" signal): a fresh grab starts the report clock, a release
+## zeroes the seated pins.
+func track_lock_holder() -> void:
+	if lock_tier <= 0 or not _is_host():
+		return
+	var holder: int = _interactable.busy_by
+	if holder == _lock_seen_busy:
+		return
+	_lock_seen_busy = holder
+	_last_report_at = clock_sec()
+	if pins != 0:
+		pins = 0
+
+
+## Whether the door is locked and closed (the mini game is on offer).
+func is_picking_offered() -> bool:
+	return locked and not is_open and lock_tier > 0
+
+
+## Peer currently holding the lock interaction (0 = none; replicated `busy_by`).
+func picker_peer() -> int:
+	return _interactable.busy_by
+
+
+## Local player: reports one pin attempt (`ok`; `claimed` = pins seated after it). Direct on the host, RPC on a client.
+func report_pick(ok: bool, claimed: int) -> void:
+	if _is_host():
+		host_pick(multiplayer.get_unique_id(), ok, claimed)
+	else:
+		_rpc_pick.rpc_id(1, ok, claimed)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_pick(ok: bool, claimed: int) -> void:
+	host_pick(multiplayer.get_remote_sender_id(), ok, claimed)
+
+
+## Host only (ignored otherwise): validates peer `peer_id`'s pin report (holder, order, pacing; LockpickRules.check_report). A hit raises
+## `pins`, the last pin completes the interaction (the door opens and unlocks); a miss makes the rattle noise. `now` < 0 = the clock
+## (tests pass it). Returns the check result.
+func host_pick(peer_id: int, ok: bool, claimed: int, now: float = -1.0) -> LockpickRules.Result:
+	if not _is_host() or lock_tier <= 0:
+		return LockpickRules.Result.NOT_LOCKED
+	var stamp: float = now if now >= 0.0 else clock_sec()
+	if _lock_seen_busy != _interactable.busy_by:
+		_lock_seen_busy = _interactable.busy_by  # grabbed since the last physics step: the report clock starts now
+		_last_report_at = stamp
+	var result: LockpickRules.Result = LockpickRules.check_report(pins, _lock_tuning.pins_for(lock_tier), ok, claimed,
+		stamp - _last_report_at, _lock_tuning.min_report_gap_sec, peer_id > 0 and _interactable.busy_by == peer_id,
+		is_picking_offered())
+	if result != LockpickRules.Result.OK:
+		return result
+	_last_report_at = stamp
+	if ok:
+		_picks += 1
+		pins = claimed
+		if pins >= _lock_tuning.pins_for(lock_tier):
+			_interactable.host_force_complete()
+	else:
+		_misses += 1
+		var radius: float = NoiseProfile.load_default().radius_for(NoiseProfile.KIND_LOCKPICK)
+		NoiseBus.emit_noise(global_position, radius if radius > 0.0 else _lock_tuning.miss_noise_px, NoiseProfile.KIND_LOCKPICK, peer_id)
+	return result
+
+
+func _on_cancelled(_peer_id: int) -> void:
+	pins = 0
+
+
+static func clock_sec() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 ## Host only (IS-108): counts the time the open door has had nobody in its leaf; at `autoclose_sec` it closes like an NPC would.
@@ -141,6 +251,7 @@ func dump_state() -> Dictionary:
 		"interact": _interactable.stats(),
 		"sfx": SfxEmitter.of(self).stats(),
 		"autocloses": _autocloses,
+		"lock": {"tier": lock_tier, "locked": locked, "pins": pins, "picks": _picks, "misses": _misses},
 	}
 
 
@@ -159,6 +270,9 @@ func host_close_by_npc(actor_pos: Vector2) -> bool:
 func _on_completed(peer_id: int) -> void:
 	if peer_id == 0 and is_open and not _npc_closing:
 		return
+	if peer_id > 0 and locked and not is_open:
+		locked = false  # US-060: a player got through the lock (mini game or the slow hold): unlocked for good
+		pins = 0
 	changed_at = PropDump.wall_time()
 	is_open = not is_open
 	var noise: NoiseProfile = NoiseProfile.load_default()
@@ -189,7 +303,27 @@ func _apply(deferred: bool) -> void:
 		_shape.disabled = is_open
 	var alt: String = def.alt_action_key if not def.alt_action_key.is_empty() else def.action_key
 	_interactable.action_key = alt if is_open else def.action_key
+	_apply_lock()
 	_sync_nav_link()
+
+
+## US-060: a locked, closed door shows the lock-pick prompt and holds for `auto_open_sec` (the slow fallback); otherwise the plain door.
+func _apply_lock() -> void:
+	if _interactable == null or def == null:
+		return
+	if is_picking_offered() and _lock_tuning != null:
+		_interactable.action_key = LockpickRules.PROMPT_KEY
+		_interactable.hold_time = _lock_tuning.auto_open_sec
+	else:
+		_interactable.hold_time = def.hold_time
+
+
+func _set_locked(value: bool) -> void:
+	if value == locked:
+		return
+	locked = value
+	if is_node_ready():
+		_apply_lock()
 
 
 ## Writes door state to the level's navigation link (Level.door_link, S4 addendum; duck typing: entities does not know levels/).

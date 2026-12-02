@@ -217,6 +217,30 @@ max_distance = 440.0
 bus = &"SFX"
 placeholder = true
 
+[sub_resource type="Resource" id="Entry_lock_pin"]
+script = ExtResource("2_entry")
+event = &"lock_pin"
+stream = ExtResource("5_register_tick")
+volume_db = -9.0
+pitch_min = 1.5
+pitch_max = 1.7
+min_interval = 0.05
+max_distance = 180.0
+bus = &"SFX"
+placeholder = true
+
+[sub_resource type="Resource" id="Entry_lock_miss"]
+script = ExtResource("2_entry")
+event = &"lock_miss"
+stream = ExtResource("7_ui_click")
+volume_db = -9.0
+pitch_min = 0.5
+pitch_max = 0.6
+min_interval = 0.05
+max_distance = 180.0
+bus = &"SFX"
+placeholder = true
+
 [sub_resource type="Resource" id="Loop_amb_street"]
 script = ExtResource("2_entry")
 event = &"amb_street"
@@ -255,5 +279,5 @@ placeholder = true
 
 [resource]
 script = ExtResource("1_cat")
-entries = Array[ExtResource("2_entry")]([SubResource("Entry_door_open"), SubResource("Entry_door_close"), SubResource("Entry_register_tick"), SubResource("Entry_register_done"), SubResource("Entry_ui_click"), SubResource("Entry_ui_focus"), SubResource("Entry_alert_step"), SubResource("Entry_alert_high"), SubResource("Entry_stinger_success"), SubResource("Entry_stinger_caught"), SubResource("Entry_clerk_question"), SubResource("Entry_clerk_interrogate"), SubResource("Entry_clerk_shout"), SubResource("Entry_run_step"), SubResource("Entry_walk_step"), SubResource("Entry_glass_break")])
+entries = Array[ExtResource("2_entry")]([SubResource("Entry_door_open"), SubResource("Entry_door_close"), SubResource("Entry_register_tick"), SubResource("Entry_register_done"), SubResource("Entry_ui_click"), SubResource("Entry_ui_focus"), SubResource("Entry_alert_step"), SubResource("Entry_alert_high"), SubResource("Entry_stinger_success"), SubResource("Entry_stinger_caught"), SubResource("Entry_clerk_question"), SubResource("Entry_clerk_interrogate"), SubResource("Entry_clerk_shout"), SubResource("Entry_run_step"), SubResource("Entry_walk_step"), SubResource("Entry_glass_break"), SubResource("Entry_lock_pin"), SubResource("Entry_lock_miss")])
 loops = Array[ExtResource("2_entry")]([SubResource("Loop_amb_street"), SubResource("Loop_amb_room"), SubResource("Loop_amb_murmur"), SubResource("Loop_music_calm")])
