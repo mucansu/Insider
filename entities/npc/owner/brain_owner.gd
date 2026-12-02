@@ -59,7 +59,15 @@ extends Node
 ## records it and tells that player) and their job head start (`recognition.add_prep`, 30); the owner then stands and watches that
 ## player (gaze on their last seen spot, LOOK state, no reaction layer) until they leave the shop or the job starts. A player
 ## recognised in prep is not walked to and questioned again during prep. No latch: the meter drains outside as usual.
+## Silent alarm (US-059; GDD §9.1 T2, PoliceRules.Reach): with `police` enabled (StoreOwner sets it from the map's VenueTuning id
+## `police`) a shout becomes a reach for the button under the counter: the owner stops, keeps its eyes on the target, events
+## `owner_reach` (telegraph) and after `reach_sec` `owner_alarm_pressed` + `silent_alarm_pressed(peer)` (StoreOwner calls the police),
+## then the alarm chain goes on WITHOUT a sound (no shout noise, no `shouted`: no neighbours). A shove or (sight-triggered reach)
+## losing the target stops it (`owner_reach_stop`); it may retry after `reach_retry_s`. A camera sighting (`camera_alarm`) and a
+## discovery also start a reach. Tier 2 while reaching (clerk panic, `alarm_want`).
 
+## Host only (US-059): the silent alarm button was pressed (`peer_id` = target, 0 if none).
+signal silent_alarm_pressed(peer_id: int)
 ## Host only: shout (first, after discovery, or discovery while alarmed = neighbour +1); `late` = from discovery (alert manager spawns the
 ## neighbour).
 signal shouted(late: bool)
@@ -228,11 +236,16 @@ var prep_recognized: Dictionary = {}
 var prep_detections: Array[Dictionary] = []
 ## US-053: player the owner watches after a prep detection (0 = none).
 var _prep_watch: int = 0
+## US-059: the map's police tuning (StoreOwner sets it before `setup`; null or disabled = the shout flow) and the reach (null if off).
+var police: PoliceTuning = null
+var reach: PoliceRules.Reach = null
 
 
 ## Connects components (StoreOwner `_ready`, on the host).
 func setup(owner_body: CharacterBody2D, owner_perception: Perception, owner_suspicion: Suspicion,
 		owner_agenda: Agenda, owner_mover: NpcMover, owner_senses: CivilianSenses) -> void:
+	if police != null and police.enabled:
+		reach = PoliceRules.Reach.new(police.reach_sec, police.reach_lost_sight_s, police.reach_retry_s)
 	body = owner_body
 	perception = owner_perception
 	suspicion = owner_suspicion
@@ -278,7 +291,7 @@ func is_alarmed() -> bool:
 
 ## To the alert manager: the owner's requested tier (0 calm, 1 suspicion/question, 2 shouted).
 func alarm_want() -> int:
-	if is_alarmed():
+	if is_alarmed() or is_reaching():
 		return 2
 	if fsm.state != State.AGENDA or suspicion.max_level >= Suspicion.Level.NOTICE:
 		return 1
@@ -311,6 +324,9 @@ func _step_layers(delta: float) -> Vector2:
 	_track_counter_distance()
 	fsm.step(delta)
 	_tick_shouts(delta)
+	if reach != null and _reach_layer(delta):
+		_end_talk()
+		return _reach_hold()
 	var level: int = _top_level()
 	if _prep_watch != 0 and not _prep_watch_holds():
 		_end_prep_watch()  # US-053: the watched player left the shop, or the job started (a detection now shouts below)
@@ -583,7 +599,8 @@ func discover(source: int, trigger: StringName = &"direct") -> bool:
 	discovered.emit(source)
 	event(DISCOVER_EVENTS[source], 0)
 	if not full:
-		shouted.emit(true)  # second source while alarmed: only balloon + neighbour +1 (max_neighbours preserved)
+		if reach == null:  # US-059: no neighbours on a silent alarm map
+			shouted.emit(true)  # second source while alarmed: only balloon + neighbour +1 (max_neighbours preserved)
 		return true
 	Game.raise_session_event(DISCOVER_SESSION_EVENT, {"source": String(SOURCE_NAMES[source])})
 	target = 0
@@ -958,6 +975,9 @@ func _find_phone() -> void:
 ## US-037 (KR-027): shoved by `peer_id` (host; NpcContact already applied the calm cost). Calm on the agenda -> LOOK at the pusher; while
 ## chasing the hold contact window restarts.
 func on_pushed(peer_id: int, calm: bool) -> void:
+	if reach != null and reach.stop():
+		event(&"owner_reach_stop", peer_id)  # US-059: the shove keeps the hand off the button (third hand)
+		event_log.note("itildi: sessiz alarm düğmesine basamadı")
 	if calm and fsm.state == State.AGENDA:
 		target = peer_id
 		_reaction.reset()
@@ -972,6 +992,9 @@ func on_pushed(peer_id: int, calm: bool) -> void:
 
 ## Shout: detection latch, noise, event; `late` = from discovery (US-039).
 func shout(peer_id: int, late: bool) -> void:
+	if reach != null and not reach.pressed:
+		_begin_reach(peer_id, not late)  # US-059: silent alarm map - reach for the button instead of shouting
+		return
 	if peer_id != 0:
 		target = peer_id
 	_sent_by = 0  # alarm: the SEND errand is over, no return cost later
@@ -986,9 +1009,60 @@ func shout(peer_id: int, late: bool) -> void:
 	_reaction.reset()
 	if fsm.state != State.SHOUT:
 		fsm.go(State.SHOUT)
+	if reach != null:
+		return  # US-059: silent alarm pressed - the chase goes on without a sound (no noise, no neighbours)
 	event(&"owner_shout", target)
 	_noise()
 	shouted.emit(late)
+
+
+## --- US-059 silent alarm ---
+
+## Whether the owner is reaching for the silent alarm button now.
+func is_reaching() -> bool:
+	return reach != null and reach.active()
+
+
+## Host (US-059): a security camera saw `peer_id` in the act -> the clerk reaches for the button (no sight needed).
+func camera_alarm(peer_id: int) -> void:
+	if reach == null or reach.pressed or is_alarmed() or Game.heist_in_prep() or not _heist_running():
+		return
+	_begin_reach(peer_id, false)
+
+
+func _begin_reach(peer_id: int, by_sight: bool) -> void:
+	if not reach.start(peer_id, by_sight):
+		return
+	if peer_id != 0:
+		target = peer_id
+	mover.stop()
+	agenda.cancel_interrupt()
+	_end_talk()
+	event(&"owner_reach", peer_id)
+	event_log.note("sessiz alarm düğmesine uzanıyor%s" % ("" if by_sight else " (kamera/keşif)"))
+
+
+## Reach step; true while the owner is still reaching (the brain then only holds still).
+func _reach_layer(delta: float) -> bool:
+	var peer: int = reach.peer
+	var result: int = reach.step(delta, peer != 0 and perception.was_seen(peer))
+	if result == PoliceRules.ReachResult.PRESSED:
+		event(&"owner_alarm_pressed", peer)
+		event_log.note("sessiz alarm verildi")
+		silent_alarm_pressed.emit(peer)
+		shout(peer, false)  # silent: the alarm chain goes on without noise
+	elif result == PoliceRules.ReachResult.STOPPED:
+		event(&"owner_reach_stop", peer)
+		event_log.note("hedef görüşten çıktı: düğmeye basamadı")
+	return reach.active()
+
+
+func _reach_hold() -> Vector2:
+	mover.stop()
+	var peer: int = reach.peer
+	if peer != 0:
+		face(seen_at(peer))
+	return Vector2.ZERO
 
 
 ## Calming down: latch released, agenda restarts from the counter; `check_backroom` (after alarm, US-039 AC6) forces the first task to the
@@ -1066,7 +1140,7 @@ func _top_level() -> int:
 
 
 func _tick_shouts(delta: float) -> void:
-	if not is_alarmed():
+	if not is_alarmed() or reach != null:  # US-059: a silent alarm map never repeats a shout noise
 		return
 	_shout_left -= delta
 	if _shout_left <= 0.0:

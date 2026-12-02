@@ -15,6 +15,9 @@ extends Node
 ## - US-052 (KR-044): the neighbour delay comes from `SessionHeat.neighbour_delay` with the session heat taken when the level loads
 ##   (Game `session_heat_state`; a hot session -> `heat_tuning.neighbour_delay_cut_s` sooner, per-map VenueTuning id `heat`). Dump
 ##   (host) `neighbour_delay_s` (effective) and `session_heat`.
+## - US-059 (T2 silent alarm map, the level has `Police` = PoliceDispatch): the police are the dispatch's - tier 3 while it is called (the
+##   clerk's button, the patrol, or a neighbour inside calls it), 5 once its car is on the scene (no instant `police_arrived` round-up:
+##   officers chase, the escape zone stays open). `spawn_police_at(at, goal)` spawns an officer (a chaser with `police` = true).
 
 ## On every peer: neighbour spawned (AC10).
 signal chaser_spawn(chaser: Node)
@@ -89,7 +92,13 @@ func step(delta: float) -> void:
 	var want: int = _owner.brain().alarm_want()
 	if _any_chaser_inside():
 		want = maxi(want, INSIDE_LEVEL)
-	if ladder.state == INSIDE_LEVEL and Game.alert_timer_left() == 0.0:
+	var police: PoliceDispatch = _police()
+	if police != null:
+		if police.is_called():
+			want = maxi(want, INSIDE_LEVEL)  # US-059: silent alarm = tier 3 (no return)
+		if ladder.state == INSIDE_LEVEL and police.has_arrived():
+			want = POLICE_LEVEL
+	elif ladder.state == INSIDE_LEVEL and Game.alert_timer_left() == 0.0:
 		want = POLICE_LEVEL
 	_calm_for = _calm_for + delta if want == 0 else 0.0
 	ladder.step(delta)
@@ -146,6 +155,11 @@ func _enter(next: int) -> void:
 	if not ladder.go(next):
 		return
 	Game.set_alert_level(next)
+	var police: PoliceDispatch = _police()
+	if police != null:
+		if next == INSIDE_LEVEL:
+			police.call_police(&"neighbour")  # US-059: no-op if the button/patrol already called them
+		return
 	if next == INSIDE_LEVEL:
 		Game.set_alert_timer(tuning.police_timer_sec)
 	elif next == POLICE_LEVEL:
@@ -189,10 +203,25 @@ func converted_count() -> int:
 	return _converted
 
 
-func _spawn(at: Vector2, goal: Vector2) -> Node:
+## Host (US-059): spawns a police officer at `at` (global) running to `goal`; same chaser rules, drawn as police.
+func spawn_police_at(at: Vector2, goal: Vector2) -> Node:
+	if not active or not _host_side() or _spawner == null or not at.is_finite():
+		return null
+	return _spawn(at, goal, true)
+
+
+## The level's PoliceDispatch (US-059; null on maps without one).
+func _police() -> PoliceDispatch:
+	var level: Node = get_parent().get_parent() if get_parent() != null else null
+	return PoliceDispatch.of(level)
+
+
+func _spawn(at: Vector2, goal: Vector2, police: bool = false) -> Node:
 	_serial += 1
 	var root: Node2D = get_parent() as Node2D
 	var data := {"n": _serial, "pos": root.to_local(at) if root != null else at, "goal": goal}
+	if police:
+		data["police"] = true
 	var node: Node = _spawner.spawn(data)
 	if node != null:
 		_on_spawned(node)
@@ -212,6 +241,7 @@ func _spawn_chaser(data: Variant) -> Node:
 		chaser.position = d["pos"]
 	if d.get("goal") is Vector2:
 		chaser.goal = d["goal"]
+	chaser.police = bool(d.get("police", false))
 	return chaser
 
 

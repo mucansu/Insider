@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PoliceTuning" format=3]
+
+[ext_resource type="Script" path="res://data/police_tuning.gd" id="1_police"]
+
+[resource]
+script = ExtResource("1_police")
+enabled = false
+reach_sec = 1.5
+reach_lost_sight_s = 0.5
+reach_retry_s = 3.0
+response_s = 60.0
+arrive_speed = 300.0
+patrol_speed = 100.0
+first_patrol_s = 45.0
+patrol_interval_min_s = 180.0
+patrol_interval_max_s = 240.0
+patrol_half_angle_deg = 55.0
+patrol_view_range = 360.0
+patrol_notice_s = 0.4
+officers = 2

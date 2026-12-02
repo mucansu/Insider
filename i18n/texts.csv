@@ -336,3 +336,7 @@ EVENT_CAMERA_SAW,Kamera gördü: {name}!,The camera saw {name}!
 EVENT_CAMERA_SAW_SELF,Kamera seni gördü!,The camera saw you!
 EVENT_CAMERA_WIPED,Kayıt silindi — kameralar {seconds} sn kapalı,Recording wiped — cameras off for {seconds} s
 INTERACT_DVR_WIPE,Kaydı sil,Wipe the recording
+EVENT_SILENT_ALARM,Sessiz alarm verildi! Polis geliyor: {seconds} sn,Silent alarm triggered! Police coming: {seconds} s
+EVENT_POLICE_ON_SCENE,Polis geldi — kaçın!,The police are here — run!
+EVENT_PATROL_PASSING,Devriye geçiyor,A patrol car is passing
+EVENT_PATROL_SPOTTED,Devriye gördü: {name} — polis duruyor!,The patrol saw {name} — the police are stopping!
