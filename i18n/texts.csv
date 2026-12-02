@@ -336,3 +336,4 @@ EVENT_CAMERA_SAW,Kamera gördü: {name}!,The camera saw {name}!
 EVENT_CAMERA_SAW_SELF,Kamera seni gördü!,The camera saw you!
 EVENT_CAMERA_WIPED,Kayıt silindi — kameralar {seconds} sn kapalı,Recording wiped — cameras off for {seconds} s
 INTERACT_DVR_WIPE,Kaydı sil,Wipe the recording
+INTERACT_DOOR_PICK,Kilit: basılı tut · [Q] pimi oturt,Lock: hold · [Q] set the pin

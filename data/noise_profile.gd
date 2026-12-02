@@ -11,6 +11,8 @@ const KIND_RUN := &"run"
 const KIND_DOOR := &"door"
 const KIND_REGISTER := &"register"
 const KIND_INTIMIDATE := &"intimidate"
+## Missed lock-pick press (US-060): a faint rattle at the lock; born on the host.
+const KIND_LOCKPICK := &"lockpick"
 ## Owner agenda sounds (US-011b AC6; GDD §6.5: without sight, "where is the owner" is answered by listening): phone call, shelf tidying, door bell.
 ## Born from the NPC brain on the host; the owner's own hearing ignores them.
 const KIND_PHONE := &"phone"
@@ -28,6 +30,8 @@ const MOVEMENT_KINDS: Array[StringName] = [KIND_WALK, KIND_SNEAK, KIND_RUN]
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var door_radius: float = 0.0
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var register_radius: float = 0.0
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var intimidate_radius: float = 0.0
+## Missed lock-pick press (US-060): 90 px.
+@export_range(0.0, 1000.0, 1.0, "suffix:px") var lockpick_radius: float = 0.0
 ## Owner agenda sounds (px; US-011b): phone 160, shelf tidying 96, door bell 160. Cadence lives in the agenda task
 ## (`AgendaTask.noise_interval_sec`).
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var phone_radius: float = 0.0
@@ -71,6 +75,8 @@ func radius_for(kind: StringName) -> float:
 			return register_radius
 		KIND_INTIMIDATE:
 			return intimidate_radius
+		KIND_LOCKPICK:
+			return lockpick_radius
 		KIND_PHONE:
 			return phone_radius
 		KIND_SHELF:

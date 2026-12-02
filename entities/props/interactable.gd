@@ -58,6 +58,8 @@ const SYNC_INTERVAL := 0.1
 @export var innocent: bool = false
 ## US-045: component of the actor itself (an ancestor actor node): only that actor may use it (PlayerInteraction picks it for itself).
 @export var self_only: bool = false
+## US-060: NPCs use the component even while it has a hold time for players (a locked door: the owner and neighbours have keys).
+@export var npc_ignores_hold: bool = false
 
 ## Replicated state (host writes).
 var busy_by: int = 0
@@ -263,7 +265,7 @@ func host_cancel(peer_id: int, seq: int) -> void:
 
 ## Host only: NPC's (actorless) instant use; if applied, emits `completed(0)` and returns true.
 func host_use_by_npc(actor_pos: Vector2) -> bool:
-	if not _is_host() or busy_by != 0 or hold_time > 0.0 or not enabled or _cooldown_left > 0.0:
+	if not _is_host() or busy_by != 0 or (hold_time > 0.0 and not npc_ignores_hold) or not enabled or _cooldown_left > 0.0:
 		return false
 	if not InteractionRules.keeps_going(_spec(), actor_pos):
 		return false
@@ -273,6 +275,13 @@ func host_use_by_npc(actor_pos: Vector2) -> bool:
 	_cooldown_left = InteractionRules.REPEAT_COOLDOWN
 	completed.emit(0)
 	return true
+
+
+## Host only (US-060): the ongoing interaction is done now (the lock-pick mini game seated every pin): `completed(peer)` + success result
+## to the requester, as if the hold time had run out. No effect if idle.
+func host_force_complete() -> void:
+	if _is_host() and busy_by != 0:
+		_finish(true)
 
 
 ## Host only: cancels the ongoing interaction (`cancelled` + failure result to the requester); no effect if idle.

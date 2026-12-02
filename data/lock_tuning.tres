@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LockTuning" format=3]
+
+[ext_resource type="Script" path="res://data/lock_tuning.gd" id="1_lock"]
+
+[resource]
+script = ExtResource("1_lock")
+door_tiers = {
+&"BackDoor": 1
+}
+auto_open_sec = 10.0
+pins_by_tier = PackedInt32Array(3, 3, 4)
+width_by_tier = PackedFloat32Array(0.26, 0.18, 0.12)
+speed_by_tier = PackedFloat32Array(0.9, 1.2, 1.6)
+miss_lockout_sec = 0.4
+miss_noise_px = 90.0
+min_report_gap_sec = 0.08
+reduced_motion_speed_scale = 0.6
+bot_aim_fraction = 0.2
+bot_reaction_sec = 0.3

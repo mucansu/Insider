@@ -110,6 +110,7 @@ func start_mode(want_host: bool, join_address: String) -> StringName:
 
 func _start() -> void:
 	var automated: bool = Args.is_automated()
+	LockpickRules.active = not LockpickGauge.bot_driven()  # US-060: locked doors + lock-pick mini game only in a person's run (not bots/net scenarios)
 	if automated:
 		Engine.max_fps = MAX_FPS_AUTOMATED
 		Game.register_dump_provider("exit_reason", func() -> String: return _exit_reason)

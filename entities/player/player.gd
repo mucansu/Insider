@@ -218,6 +218,12 @@ func is_local() -> bool:
 	return _local
 
 
+## US-060: the second action (Q / gamepad X) was pressed this input step (local copy only; PlayerInput is the only input source, S5/S6).
+## The lock-pick gauge reads it while this player holds a locked door.
+func pin_press() -> bool:
+	return _local and _input.is_just_pressed(ALT_INTERACT_ACTION)
+
+
 ## Whether the session vision mode is directional (host rule, Game.vision_mode(); the visual reads it for the team look arc).
 func is_directional_view() -> bool:
 	return Game.vision_mode() == VisionGrid.Mode.DIRECTIONAL
