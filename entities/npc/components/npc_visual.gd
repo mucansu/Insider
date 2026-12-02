@@ -107,6 +107,7 @@ func _ready() -> void:
 	_under = Node2D.new()
 	_under.name = &"Under"
 	_under.show_behind_parent = true
+	_under.z_as_relative = false  # the cone stays under the vision fog (z 0); the body itself draws above it (US-058: a puppet is taller than a tile)
 	_under.draw.connect(_draw_under)
 	add_child(_under)
 	_puppet = PUPPET_SCENE.instantiate() as Puppet
@@ -137,7 +138,7 @@ func _physics_process(delta: float) -> void:
 		var face_v: Variant = p.get(&"facing")
 		if face_v is Vector2 and not (face_v as Vector2).is_zero_approx():
 			_seen_face = (face_v as Vector2).normalized()
-	z_index = 0 if _gate.is_full() else VisionRules.ABOVE_FOG_Z
+	z_index = VisionRules.ABOVE_FOG_Z
 
 
 ## Whether overlapping a player body (civilian translucency; drawing only).
