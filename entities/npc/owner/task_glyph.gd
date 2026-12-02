@@ -11,8 +11,8 @@ extends Node2D
 enum Glyph { NONE, COUNTER, SHELF, PHONE, BACKROOM, LISTEN, DISCOVER }
 
 const NODE_NAME := &"TaskGlyph"
-## Badge centre relative to the body centre (px; upper right, clear of the body, look triangle and the "?"/"!" indicator above).
-const BADGE_OFFSET := Vector2(18.0, -20.0)
+## Badge centre relative to the body centre (px; upper right beside the puppet head, clear of the "?"/"!" indicator above; US-058).
+const BADGE_OFFSET := Vector2(24.0, -44.0)
 const BADGE_RADIUS := 8.0
 const BADGE_OUTLINE := 1.0
 ## Glyph line width (px) and half extent of the glyph box (px).

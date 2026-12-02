@@ -20,19 +20,21 @@ extends Node2D
 ## IS-096 (KR-031; GDD §9.3 "Sahip okunurluğu"): cone fill ThemeTokens.GAMEPLAY_CONE_ALPHA; while the local player (fog observer, else
 ## `Game.local_player()`) stands inside the drawn cone (PerceptionRules.in_cone: range + half angle; FULL already implies line of sight)
 ## the fill is GAMEPLAY_CONE_WATCHED_ALPHA plus a GAMEPLAY_CONE_EDGE_* outline. Cone only while FULL (`cone_style`).
+## US-058 (GDD §14.1, KR-017): the body is a Puppet (same family as the players) instead of the circle: costume per role from NpcLooks
+## (seed = node name hash, same on every peer), pose from replicated state via NpcPose (counter, phone, shelf, suspicious, shout, chase,
+## hold, flee), velocity observed from the position (visual only), head/eyes follow `facing`. Draw order: cone (`Under` child) ->
+## puppet (both show_behind_parent) -> this node's markers ("?"/"!", balloon, hold link) -> TaskGlyph. Silhouette/ghost: a flat
+## puppet-shaped silhouette, puppet hidden. Performance (IS-068 idea): the puppet's rig update and redraw stop while not FULL or off
+## screen. Reduced motion: no breathing, pose wobbles off (the puppet already drops bob/lean/dust).
 
 enum Role { OWNER, CHASER, CUSTOMER, PASSERBY }
 
-const RADIUS := 12.0
-const OUTLINE_WIDTH := 1.5
-const INDICATOR_LENGTH := 7.0
-const INDICATOR_HALF_WIDTH := 5.0
 const CONE_SEGMENTS := 12
-const GLYPH_OFFSET := Vector2(0.0, -30.0)
+const GLYPH_OFFSET := Vector2(0.0, -58.0)
 const GLYPH_HEIGHT := 12.0
 const GLYPH_WIDTH := 3.0
 const BALLOON_SEC := 2.5
-const BALLOON_OFFSET := Vector2(0.0, -46.0)
+const BALLOON_OFFSET := Vector2(0.0, -78.0)
 const HOLD_RING := 16.0
 ## Within this distance of a player (px; two body radii) a civilian is translucent, with this opacity.
 const OVERLAP_PX := 24.0
@@ -41,6 +43,16 @@ const OVERLAP_ALPHA := 0.5
 const MAX_CONE_DEG := 175.0
 ## US-037: lean smoothing rate (1/s; visual only).
 const LEAN_RATE := 18.0
+## US-058 puppet body: scene, on-screen test margin (px), observed-velocity smoothing (1/s) and visual speed cap (px/s).
+const PUPPET_SCENE := preload("res://entities/player/puppet/puppet.tscn")
+const ONSCREEN_MARGIN := 96.0
+const VELOCITY_RATE := 20.0
+const MAX_VISUAL_SPEED := 400.0
+## Silhouette (units x puppet height): head and body ellipses of the puppet.
+const SIL_HEAD := Vector2(0.0, -30.0)
+const SIL_HEAD_RADIUS := 12.5
+const SIL_BODY := Vector2(0.0, -12.0)
+const SIL_BODY_RADIUS := Vector2(9.6, 10.6)
 ## Event -> balloon text key (i18n/texts.csv).
 const BALLOON_KEYS := {
 	&"owner_question": "OWNER_QUESTION",
@@ -71,16 +83,37 @@ const BALLOON_KEYS := {
 	&"passerby_flee": "CIVILIAN_FLEE",
 }
 
-@export var role: Role = Role.OWNER
+@export var role: Role = Role.OWNER:
+	set(value):
+		role = value
+		_look_key = ""
 
 var _drawn: Array = []
 var _gate := SightGate.new()
 var _seen_face: Vector2 = Vector2.LEFT
 var _contact_params: ContactRules.Params = null
+var _puppet: Puppet = null
+var _under: Node2D = null
+var _look_key: String = ""
+var _height: float = 1.0
+var _last_at: Vector2 = Vector2.INF
+var _vel: Vector2 = Vector2.ZERO
+var _pose: NpcPose.Pose = NpcPose.Pose.NONE
+var _was_stagger: bool = false
 
 
 func _ready() -> void:
 	add_to_group(VisionRules.NPC_VISUAL_GROUP)
+	_under = Node2D.new()
+	_under.name = &"Under"
+	_under.show_behind_parent = true
+	_under.draw.connect(_draw_under)
+	add_child(_under)
+	_puppet = PUPPET_SCENE.instantiate() as Puppet
+	_puppet.name = &"Puppet"
+	_puppet.show_behind_parent = true
+	add_child(_puppet)
+	_apply_look()
 
 
 func _physics_process(delta: float) -> void:
@@ -148,10 +181,13 @@ func gate() -> SightGate:
 	return _gate
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var p: Node = get_parent()
 	if p == null:
 		return
+	if _look_key.is_empty():
+		_apply_look()
+	_update_puppet(p as Node2D, delta)
 	var age: Variant = p.get(&"last_event_age")
 	var balloon: bool = age is float and float(age) < BALLOON_SEC
 	var state: Array = [p.get(&"facing"), p.get(&"bubble"), p.get(&"last_event"), balloon, _held_point(),
@@ -165,6 +201,7 @@ func _process(_delta: float) -> void:
 	if state != _drawn:
 		_drawn = state
 		queue_redraw()
+		_under.queue_redraw()
 
 
 func _draw() -> void:
@@ -181,19 +218,6 @@ func _draw() -> void:
 		SightGate.Mode.GHOST:
 			_draw_silhouette(to_local(_gate.ghost_position()), _seen_face.rotated(-global_rotation), tone)
 			return
-	var face_v: Variant = p.get(&"facing")
-	var face: Vector2 = (face_v as Vector2).normalized() if face_v is Vector2 and not (face_v as Vector2).is_zero_approx() \
-		else Vector2.LEFT
-	face = face.rotated(-global_rotation)
-	if p.has_method(&"cone_half_angle") and p.has_method(&"cone_range"):
-		var style: Vector2 = cone_style(_gate.is_full(), _watched(p))
-		_draw_cone(face, float(p.call(&"cone_half_angle")), float(p.call(&"cone_range")), tone.fg_color, style)
-	var body: Color = _body_color(tone)
-	draw_circle(Vector2.ZERO, RADIUS, body)
-	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 24, tone.bg_color, OUTLINE_WIDTH)
-	var tip: Vector2 = face * (RADIUS + INDICATOR_LENGTH)
-	var side: Vector2 = face.orthogonal() * INDICATOR_HALF_WIDTH
-	draw_colored_polygon(PackedVector2Array([tip, face * RADIUS + side, face * RADIUS - side]), body)
 	var held: Vector2 = _held_point()
 	if held.is_finite():
 		var local: Vector2 = to_local(held)
@@ -212,26 +236,121 @@ func _draw() -> void:
 	_draw_balloon(p, tone)
 
 
-func _body_color(tone: Tone) -> Color:
-	match role:
+## Cone under the puppet (`Under` child's draw; only while FULL).
+func _draw_under() -> void:
+	var p: Node = get_parent()
+	if p == null or not _gate.is_full():
+		return
+	if not p.has_method(&"cone_half_angle") or not p.has_method(&"cone_range"):
+		return
+	var face_v: Variant = p.get(&"facing")
+	var face: Vector2 = (face_v as Vector2).normalized() if face_v is Vector2 and not (face_v as Vector2).is_zero_approx() \
+		else Vector2.LEFT
+	face = face.rotated(-global_rotation)
+	var style: Vector2 = cone_style(true, _watched(p))
+	_draw_cone(_under, face, float(p.call(&"cone_half_angle")), float(p.call(&"cone_range")), ThemeTokens.tone().fg_color, style)
+
+
+## US-058: costume for the role and the parent's name (same on every peer).
+func _apply_look() -> void:
+	if _puppet == null:
+		return
+	var p: Node = get_parent()
+	var npc_seed: int = NpcLooks.seed_of(String(p.name) if p != null else "")
+	_look_key = "%d:%d" % [role, npc_seed]
+	_height = NpcLooks.height(role, npc_seed)
+	_puppet.configure(NpcLooks.look_for(role, npc_seed), Color.WHITE)
+	_puppet.scale = Vector2.ONE * _height
+
+
+## Puppet body: paused and hidden unless FULL; paused off screen. Otherwise state -> pose -> puppet inputs.
+func _update_puppet(p: Node2D, delta: float) -> void:
+	if _puppet == null or p == null:
+		return
+	var full: bool = _gate.is_full()
+	var run: bool = full and is_visible_in_tree() and on_screen()
+	_puppet.visible = full
+	if _puppet.is_processing() != run:
+		_puppet.set_process(run)
+	if not run:
+		_last_at = Vector2.INF
+		return
+	var at: Vector2 = p.global_position
+	if _last_at.is_finite() and delta > 0.0:
+		var raw: Vector2 = ((at - _last_at) / delta).limit_length(MAX_VISUAL_SPEED)
+		_vel = _vel.lerp(raw, 1.0 - exp(-VELOCITY_RATE * delta))
+	else:
+		_vel = Vector2.ZERO
+	_last_at = at
+	var face_v: Variant = p.get(&"facing")
+	var look: Vector2 = (face_v as Vector2).normalized() if face_v is Vector2 and not (face_v as Vector2).is_zero_approx() \
+		else Vector2.DOWN
+	var speed: float = _vel.length()
+	var body_face: Vector2 = _vel / speed if speed > NpcPose.MOVING_SPEED else look
+	_pose = pose_of(p, role, speed)
+	var reduced: bool = GameSettings.reduced_motion()
+	var held: Vector2 = _held_point()
+	var toward: Vector2 = held - at if held.is_finite() else Vector2.ZERO
+	_puppet.set_state(_vel, body_face, NpcPose.gait(_pose, speed), false)
+	_puppet.set_look(look)
+	_puppet.set_breathing(not reduced)
+	var rig: PuppetRig = _puppet.rig()
+	if rig != null:
+		var f: Vector2 = rig.face_direction()
+		_puppet.set_pose(NpcPose.hands(_pose, f, toward, rig.width, rig.clock, reduced), NpcPose.lean(_pose, f, toward),
+			NpcPose.squash(_pose))
+	_puppet.set_expression(NpcPose.mouth_open(_pose), NpcPose.angry(_pose))
+	var stagger: bool = role == Role.OWNER and _state_of(p) == OwnerBrain.State.STAGGER
+	if stagger and not _was_stagger:
+		_puppet.stagger()
+	_was_stagger = stagger
+
+
+## Pose for an NPC node from its replicated state (duck typing `net_state`, `net_task`, `is_listening()`).
+static func pose_of(p: Node, which: Role, speed: float) -> NpcPose.Pose:
+	var state: int = _state_of(p)
+	match which:
 		Role.OWNER:
-			return tone.accent_color
-		Role.CUSTOMER:
-			return tone.fg_color.darkened(0.3)
-		Role.PASSERBY:
-			return tone.line_color
-	return ThemeTokens.GAMEPLAY_ALERT.darkened(0.25)
+			var task_v: Variant = p.get(&"net_task")
+			return NpcPose.owner_pose(state, task_v as StringName if task_v is StringName else &"", speed, _listening(p))
+		Role.CHASER:
+			return NpcPose.chaser_pose(state)
+	return NpcPose.civilian_pose(state)
 
 
-## Faint silhouette (peripheral area and ghost): body + look triangle, MUTED, with the gate's opacity; no markers.
-func _draw_silhouette(center: Vector2, face: Vector2, tone: Tone) -> void:
+static func _state_of(p: Node) -> int:
+	var v: Variant = p.get(&"net_state")
+	return int(v) if v is int else -1
+
+
+## Whether this node is inside the viewport (with a margin); off screen the puppet is paused.
+func on_screen() -> bool:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return false
+	return vp.get_visible_rect().grow(ONSCREEN_MARGIN).has_point(get_global_transform_with_canvas().origin)
+
+
+## The puppet body (tests).
+func puppet() -> Puppet:
+	return _puppet
+
+
+## Current pose (tests).
+func pose() -> NpcPose.Pose:
+	return _pose
+
+
+## Faint silhouette (peripheral area and ghost): puppet-shaped head + body, MUTED, with the gate's opacity; no markers.
+func _draw_silhouette(center: Vector2, _face: Vector2, tone: Tone) -> void:
 	var color := Color(tone.muted_color, _gate.alpha())
 	if color.a <= 0.0:
 		return
-	draw_circle(center, RADIUS, color)
-	var tip: Vector2 = center + face * (RADIUS + INDICATOR_LENGTH)
-	var side: Vector2 = face.orthogonal() * INDICATOR_HALF_WIDTH
-	draw_colored_polygon(PackedVector2Array([tip, center + face * RADIUS + side, center + face * RADIUS - side]), color)
+	var h: float = _height
+	draw_set_transform(center + SIL_BODY * h, 0.0, SIL_BODY_RADIUS * h / SIL_BODY_RADIUS.y)
+	draw_circle(Vector2.ZERO, SIL_BODY_RADIUS.y, color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_circle(center + SIL_HEAD * h, SIL_HEAD_RADIUS * h, color)
 
 
 ## Whether the parent is listening to a sound (duck typing `is_listening()`; owner, IS-087 AC4).
@@ -282,17 +401,17 @@ func _local_player_position() -> Vector2:
 	return observer.global_position if observer != null else Vector2.INF
 
 
-func _draw_cone(face: Vector2, half_deg: float, reach: float, color: Color, style: Vector2) -> void:
+func _draw_cone(target: CanvasItem, face: Vector2, half_deg: float, reach: float, color: Color, style: Vector2) -> void:
 	if half_deg <= 0.0 or reach <= 0.0 or style.x <= 0.0:
 		return
 	var points := PackedVector2Array([Vector2.ZERO])
 	var half: float = deg_to_rad(minf(half_deg, MAX_CONE_DEG))  # a full circle cannot be triangulated
 	for i: int in CONE_SEGMENTS + 1:
 		points.append(face.rotated(-half + 2.0 * half * i / CONE_SEGMENTS) * reach)
-	draw_colored_polygon(points, Color(color, style.x))
+	target.draw_colored_polygon(points, Color(color, style.x))
 	if style.y > 0.0:
 		points.append(Vector2.ZERO)
-		draw_polyline(points, Color(color, style.y), ThemeTokens.GAMEPLAY_CONE_EDGE_WIDTH)
+		target.draw_polyline(points, Color(color, style.y), ThemeTokens.GAMEPLAY_CONE_EDGE_WIDTH)
 
 
 ## "!": vertical bar + dot.

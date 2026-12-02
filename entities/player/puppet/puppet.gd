@@ -9,6 +9,8 @@ extends Node2D
 ## Game-info markers (reaction balloon, interaction badge) live in the `Markers` child at a fixed anchor independent of animation
 ## (GDD §14.1 rule 2). Colours: scarf = given player colour (ThemeTokens.PLAYER_COLORS); shadow, glint and badge from the active tone;
 ## costume from PuppetLook (S9; costume is S10 cosmetic data).
+## US-058: NPC visuals reuse this puppet: costume parts via PuppetCostume (look flags), an outside pose (`set_pose`: hands, lean, squash),
+## an expression (`set_expression`: open mouth, angry brows) and `set_breathing`. Players never call these (unchanged look).
 
 enum Part { HEAD, HEADGEAR, BODY, HAND }
 
@@ -37,6 +39,10 @@ const DUST_GROWTH := 1.6
 const PIXEL_RATIO_STEP := 0.25
 ## Dust circle edge point count (fixed: dust is a separate command; the index cache holds even if the count changes).
 const DUST_SEGMENTS := 8
+## US-058 face parts (units): brow stroke width, moustache half, shouting mouth.
+const BROW_WIDTH := 1.1
+const MOUSTACHE_RADIUS := Vector2(2.3, 1.0)
+const SHOUT_MOUTH_RADIUS := Vector2(2.0, 2.4)
 ## Badge (guard/police) radii (units).
 const BODY_BADGE_RADIUS := 1.6
 const HAT_BADGE_RADIUS := 1.8
@@ -54,6 +60,9 @@ var _interacting: bool = false
 var _look: Vector2 = Vector2.ZERO
 ## Reaction requested before entering the tree (rig not built); applied in _ready.
 var _pending_reaction: PuppetRig.Reaction = PuppetRig.Reaction.NONE
+## US-058 expression (NPC states): open mouth (shouting), angry brows.
+var _mouth_open: bool = false
+var _angry: bool = false
 ## Command and triangle count of the last draw (measurement/test).
 var _stats: Dictionary = {"commands": 0, "textures": 0, "triangles": 0}
 
@@ -125,6 +134,27 @@ func set_state(velocity: Vector2, facing: Vector2, gait: PuppetRig.Gait, interac
 ## Look direction of head and eyes (US-011b; world direction). ZERO: head faces the same way as the body (NPCs, old behaviour).
 func set_look(direction: Vector2) -> void:
 	_look = direction
+
+
+## US-058 outside pose: hand centres (units, body transform; empty = walk/idle hands), extra lean (rad), silhouette scale factor.
+func set_pose(hands: PackedVector2Array, lean: float = 0.0, squash: float = 1.0) -> void:
+	if _rig == null:
+		return
+	_rig.pose_hands = hands
+	_rig.pose_lean_offset = lean
+	_rig.pose_squash = squash
+
+
+## US-058 expression: open mouth, angry brows (the look's `angry_brows` always draws brows).
+func set_expression(mouth_open: bool, angry: bool) -> void:
+	_mouth_open = mouth_open
+	_angry = angry
+
+
+## US-058: idle breathing on/off (NPCs turn it off under reduced motion).
+func set_breathing(on: bool) -> void:
+	if _rig != null:
+		_rig.breathing = on
 
 
 ## Teammate to glance at while idle (world px); none if `active` is false.
@@ -233,7 +263,9 @@ func _draw() -> void:
 		if not head_back:
 			_draw_face(tone)
 		_draw_scarf_wrap()
+		PuppetCostume.neck(_mesh, look, _rig.face_direction(), _rig.width, back)
 		textures += _draw_headgear(head_back, tone)
+		PuppetCostume.head(_mesh, look)
 		if back:
 			_draw_scarf()
 		_mesh.flush(get_canvas_item())
@@ -258,7 +290,8 @@ func _draw_shadow(tone: Tone) -> void:
 
 func _draw_feet() -> void:
 	for foot: Vector2 in _rig.foot_offsets():
-		_mesh.ellipse(foot, PuppetBody.FOOT_RADIUS, look.shoe_color)
+		if not PuppetCostume.foot(_mesh, look, foot):
+			_mesh.ellipse(foot, PuppetBody.FOOT_RADIUS, look.shoe_color)
 
 
 func _draw_scarf() -> void:
@@ -293,6 +326,7 @@ func _draw_body(tone: Tone, back: bool) -> int:
 		_mesh.ellipse(PuppetBody.TORSO_CENTER, radius, look.coat_color)
 		_mesh.stroke(PuppetMesh.arc_points(PuppetBody.TORSO_CENTER, radius, PI * 1.1, PI * 1.9),
 			Color(tone.fg_color, RIM_ALPHA), RIM_WIDTH)
+		PuppetCostume.body(_mesh, look, _rig.face_direction(), _rig.width, back)
 	if look.badge and not back:
 		var f: Vector2 = _rig.face_direction()
 		_mesh.circle(Vector2(-f.y * 3.0 + f.x * 3.0, -15.0), BODY_BADGE_RADIUS, tone.accent_color)
@@ -343,7 +377,15 @@ func _draw_face(tone: Tone) -> void:
 		if squeeze > 0.5:
 			_mesh.circle(eye + Vector2(0.6, -1.0 * es), 0.65, Color(tone.fg_color, SPARKLE_ALPHA))
 		_mesh.ellipse(Vector2(c.x + side * 7.2 + e.x * 0.6, c.y + 5.0 + e.y * 0.5), Vector2(2.3, 1.2), look.blush_color)
-	if es > SURPRISED_EYES:
+		if _angry or look.angry_brows:  # US-058: brows slanting down toward the nose
+			_mesh.stroke(PackedVector2Array([eye + Vector2(side * 2.6, -4.6), eye + Vector2(-side * 1.2, -3.0)]),
+				look.hair_color, BROW_WIDTH)
+	if look.moustache:
+		for side: float in [-1.0, 1.0]:
+			_mesh.ellipse(Vector2(c.x + side * 1.9 + e.x * 0.7, c.y + 4.3 + e.y * 0.5), MOUSTACHE_RADIUS, look.hair_color)
+	if _mouth_open:
+		_mesh.ellipse(Vector2(c.x + e.x * 0.7, c.y + 6.8 + e.y * 0.5), SHOUT_MOUTH_RADIUS, look.eye_color)
+	elif es > SURPRISED_EYES:
 		_mesh.ellipse(Vector2(c.x + e.x * 0.7, c.y + 6.4 + e.y * 0.5), Vector2(1.2, 1.6), look.eye_color)
 	else:
 		_mesh.stroke(PuppetMesh.arc_points(Vector2(c.x + e.x * 0.7, c.y + 5.4 + e.y * 0.5), Vector2(1.4, 1.4),
