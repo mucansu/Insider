@@ -22,6 +22,9 @@ const RULES := {
 ## line: this line only (exact except leading/trailing whitespace); token: the reference must start with this text.
 ## flag: an exception not in the §6 text, found in today's tree and passed with justification (reported under "Karar gereken").
 const EXCEPTIONS: Array[Dictionary] = [
+	{"from": "levels/level.gd", "to": ["entities/fx/screen_fx.gd"], "token": "ScreenFx.ensure(",
+		"why": "US-057 (KR-050 hızlı dal): ekran efekti kancası her haritada seviye açılışında kurulur; yalnız görsel, kural bağımlılığı yok",
+		"flag": "§6 levels → entities/fx istisnası yazmıyor; hızlı dal oturunca Game/HUD kurulumuna taşınabilir"},
 	{"from": "autoload/game.gd", "to": ["ui/hud.tscn"], "line": "const HUD_SCENE := \"res://ui/hud.tscn\"",
 		"why": "§6/S3: HUD yol dizesinden load() ile eklenir; derleme bağımlılığı yok"},
 	{"from": "autoload/noise.gd", "to": ["entities/fx/noise_ring.tscn"],
